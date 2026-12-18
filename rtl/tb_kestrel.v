@@ -51,9 +51,9 @@ module tb_kestrel;
 
     always #5 clk = ~clk;
 
-    // Combinational instruction memory read (little-endian).
+    // Combinational instruction memory read (big-endian SPARC V9 instruction word).
     assign imem_rdata = (imem_addr <= (MEM_BYTES - 4))
-        ? {mem[imem_addr + 3], mem[imem_addr + 2], mem[imem_addr + 1], mem[imem_addr]}
+        ? {mem[imem_addr], mem[imem_addr + 1], mem[imem_addr + 2], mem[imem_addr + 3]}
         : 32'h00000000;
 
     // Combinational data memory read (64-bit aligned word, little-endian).

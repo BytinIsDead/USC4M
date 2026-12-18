@@ -1,170 +1,214 @@
-# XNU-T2M Mach trap layer for Kestrel T2M.
-# trap_entry is installed in ASR tvec. Hardware switches r30 to ASR ksp when a
-# trap enters from user mode; the handler builds a 288-byte trapframe.
-# trap_restore resumes the thread whose frame is pointed to by sp.
+# XNU-T2M Mach trap layer for Kestrel T2M (T2M ISA v2.0, SPARC V9 traps).
+#
+# Trap entry arrives with:
+#   PSTATE.AG=1, PRIV=1, IE=0, CLE <- TLE (=1), TL=1, CWP unchanged (0)
+#   TPC/TNPC/TSTATE/TT saved by hardware; %tt holds the trap type.
+#
+# The kernel keeps the current thread's TCB pointer in ASR %tcb (ASR 23).
+# Entry saves all 31 user registers plus TPC/TNPC/TSTATE/TT into the TCB,
+# turns AG off to save the normal globals, switches %sp to the thread's kernel
+# stack, and dispatches on %tt.  Threads never use SAVE/RESTORE, so CWP stays 0.
 
-trap_entry:
-    addi sp, sp, -TRAPFRAME_SIZE
+trap_common:
+    rd %tcb, %g1                  # AG=1: alternate %g1 = current TCB
+    rdpr %tpc, %g2
+    stx %g2, [%g1 + TCB_TPC]
+    rdpr %tnpc, %g2
+    stx %g2, [%g1 + TCB_TNPC]
+    rdpr %tstate, %g2
+    stx %g2, [%g1 + TCB_TSTATE]
+    rdpr %tt, %g2
+    stx %g2, [%g1 + TCB_TT]
 
-    sd t0, 8(sp)
-    sd t1, 16(sp)
-    sd t2, 24(sp)
-    sd t3, 32(sp)
-    sd t4, 40(sp)
-    sd t5, 48(sp)
-    sd t6, 56(sp)
-    sd a0, 64(sp)
-    sd a1, 72(sp)
-    sd a2, 80(sp)
-    sd a3, 88(sp)
-    sd a4, 96(sp)
-    sd a5, 104(sp)
-    sd a6, 112(sp)
-    sd a7, 120(sp)
-    sd s0, 128(sp)
-    sd s1, 136(sp)
-    sd s2, 144(sp)
-    sd s3, 152(sp)
-    sd s4, 160(sp)
-    sd s5, 168(sp)
-    sd s6, 176(sp)
-    sd s7, 184(sp)
-    sd s8, 192(sp)
-    sd s9, 200(sp)
-    sd s10, 208(sp)
-    sd s11, 216(sp)
-    sd s12, 224(sp)
-    sd s13, 232(sp)
+    # Save user out, local and in registers (window registers, AG-independent).
+    stx %o0, [%g1 + TCB_O + 0]
+    stx %o1, [%g1 + TCB_O + 8]
+    stx %o2, [%g1 + TCB_O + 16]
+    stx %o3, [%g1 + TCB_O + 24]
+    stx %o4, [%g1 + TCB_O + 32]
+    stx %o5, [%g1 + TCB_O + 40]
+    stx %o6, [%g1 + TCB_O + 48]
+    stx %o7, [%g1 + TCB_O + 56]
+    stx %l0, [%g1 + TCB_L + 0]
+    stx %l1, [%g1 + TCB_L + 8]
+    stx %l2, [%g1 + TCB_L + 16]
+    stx %l3, [%g1 + TCB_L + 24]
+    stx %l4, [%g1 + TCB_L + 32]
+    stx %l5, [%g1 + TCB_L + 40]
+    stx %l6, [%g1 + TCB_L + 48]
+    stx %l7, [%g1 + TCB_L + 56]
+    stx %i0, [%g1 + TCB_I + 0]
+    stx %i1, [%g1 + TCB_I + 8]
+    stx %i2, [%g1 + TCB_I + 16]
+    stx %i3, [%g1 + TCB_I + 24]
+    stx %i4, [%g1 + TCB_I + 32]
+    stx %i5, [%g1 + TCB_I + 40]
+    stx %i6, [%g1 + TCB_I + 48]
+    stx %i7, [%g1 + TCB_I + 56]
 
-    rdasr t0, usp
-    sd t0, 240(sp)               # saved user sp (x30)
-    sd ra, 248(sp)               # saved user ra (x31)
+    # Turn off alternate globals, then save the user's normal %g1..%g7.
+    rdpr %pstate, %g2
+    wrpr %g2, 1, %pstate
+    rd %tcb, %l7
+    stx %g1, [%l7 + TCB_G + 0]
+    stx %g2, [%l7 + TCB_G + 8]
+    stx %g3, [%l7 + TCB_G + 16]
+    stx %g4, [%l7 + TCB_G + 24]
+    stx %g5, [%l7 + TCB_G + 32]
+    stx %g6, [%l7 + TCB_G + 40]
+    stx %g7, [%l7 + TCB_G + 48]
 
-    rdasr t0, epc
-    sd t0, 256(sp)
-    rdasr t0, sstatus
-    sd t0, 264(sp)
+    # Kernel stack for this thread; %l7 remains the TCB pointer for handlers
+    # and helpers (helpers use only %o registers and %g0).
+    ldx [%l7 + TCB_KSTACK_TOP], %sp
 
-    # Dispatch on trap cause.
-    rdasr t0, cause
-    li t1, 0
-    beq t0, t1, trap_syscall     # cause 0x00: syscall
-    li t1, 0x10
-    beq t0, t1, trap_timer       # cause 0x10: timer interrupt
-    j trap_fault                 # other causes terminate the user task / panic
+    # Dispatch on trap type.
+    ldx [%l7 + TCB_TT], %o0
+    cmp %o0, TT_SYSCALL
+    be trap_syscall
+    nop
+    cmp %o0, TT_TIMER
+    be trap_timer
+    nop
+    cmp %o0, TT_SPILL
+    be trap_fault
+    nop
+    cmp %o0, TT_FILL
+    be trap_fault
+    nop
+    ba trap_fault
+    nop
 
 trap_timer:
-    li t0, ticks
-    ld t1, 0(t0)
-    addi t1, t1, 1
-    sd t1, 0(t0)
-    li t0, GPIO_BASE
-    sb t1, 0(t0)                 # heartbeat LED
+    set ticks, %l0
+    ldx [%l0], %o0
+    inc %o0
+    stx %o0, [%l0]
+    call gpio_set_leds
+    nop
     call timer_rearm
-    j schedule_from_trap
+    nop
+    ba schedule_from_trap
+    nop
 
 trap_syscall:
-    ld t0, 8(sp)                 # syscall number is saved x1 (t0/sysno)
-    li t1, SYS_exit
-    beq t0, t1, syscall_exit
-    li t1, SYS_write
-    beq t0, t1, syscall_write
-    li t1, SYS_yield
-    beq t0, t1, syscall_yield
-    li t1, SYS_gettid
-    beq t0, t1, syscall_gettid
-    li t1, SYS_uptime
-    beq t0, t1, syscall_uptime
-    # ENOSYS
-    li t0, -38
-    sd t0, 8(sp)
-    j trap_restore
+    ldx [%l7 + TCB_G + 0], %o0    # syscall number in %g1
+    cmp %o0, SYS_exit
+    be syscall_exit
+    nop
+    cmp %o0, SYS_write
+    be syscall_write
+    nop
+    cmp %o0, SYS_yield
+    be syscall_yield
+    nop
+    cmp %o0, SYS_gettid
+    be syscall_gettid
+    nop
+    cmp %o0, SYS_uptime
+    be syscall_uptime
+    nop
+    mov -38, %o0                  # ENOSYS
+    stx %o0, [%l7 + TCB_O + 0]
+    ba syscall_return
+    nop
 
+# Advance TPC/TNPC past the trapping Tcc instruction (TA 0) and resume.
+syscall_return:
+    ldx [%l7 + TCB_TNPC], %o0
+    add %o0, 4, %o1
+    stx %o0, [%l7 + TCB_TPC]
+    stx %o1, [%l7 + TCB_TNPC]
+    ba trap_return
+    nop
+
+# A fault taken in kernel mode is fatal; a user fault terminates the task.
 trap_fault:
-    # A fault taken while already in kernel mode has saved PPRIV = 1 (bit 2).
-    ld t0, 264(sp)
-    andi t0, t0, 4
-    bnez t0, kernel_panic_fault
-
-    li a0, str_user_fault
+    ldx [%l7 + TCB_TSTATE], %o0
+    srlx %o0, 10, %o0             # TSTATE.PSTATE.PRIV (PSTATE bit 2 -> TSTATE bit 10)
+    and %o0, 1, %o0
+    tst %o0
+    bnz kernel_panic_fault
+    nop
+    set str_user_fault, %o0
     call uart_puts
-
-    # Mark the current task as a zombie.
-    li t0, cur_slot
-    ld t1, 0(t0)
-    li t2, TCB_SIZE
-    mul t3, t1, t2
-    li t4, tcb_table
-    add t4, t4, t3
-    li t2, TCB_ZOMBIE
-    sd t2, [t4 + TCB_STATE]
-
-    # If another task is runnable, schedule it. Otherwise stop with failure.
-    li t0, tcb_table
-    li t1, NUM_TASKS
-fault_scan:
-    ld t2, [t0 + TCB_STATE]
-    li t3, TCB_RUNNABLE
-    beq t2, t3, fault_has_runnable
-    li t3, TCB_SIZE
-    add t0, t0, t3
-    addi t1, t1, -1
-    bnez t1, fault_scan
-    j kernel_panic_fault
-fault_has_runnable:
-    j schedule_from_trap
+    nop
+    mov TCB_ZOMBIE, %o0
+    stx %o0, [%l7 + TCB_STATE]
+    call any_runnable
+    nop
+    tst %o0
+    be kernel_panic_fault
+    nop
+    ba schedule_from_trap
+    nop
 
 kernel_panic_fault:
-    li a0, str_kernel_panic
+    set str_kernel_panic, %o0
     call uart_puts
-    li t0, FINISHER_BASE
-    li t1, 1
-    sw t1, 0(t0)
+    nop
+    set FINISHER_BASE, %o0
+    mov 1, %o1
+    stw %o1, [%o0]
 panic_loop:
     wfi
-    j panic_loop
+    ba panic_loop
+    nop
 
-# Resume the thread whose trapframe is at sp.
-trap_restore:
-    addi t0, sp, TRAPFRAME_SIZE
-    wrasr t0, ksp                # next kernel trap lands at this thread's stack top
-    ld t0, 256(sp)               # epc
-    wrasr t0, epc
-    ld t0, 264(sp)               # sstatus (PIE=1, PPRIV=0, IE=0)
-    wrasr t0, sstatus
-    ld t0, 240(sp)               # user sp -> usp
-    wrasr t0, usp
+# Resume the thread whose TCB pointer is in ASR %tcb (ASR 23).
+# Writes TPC/TNPC/TSTATE/TT, restores all registers by briefly toggling AG,
+# and returns with RETRY (restores PSTATE/CWP/ASI/CCR and decrements TL).
+trap_return:
+    rd %tcb, %l0
+    ldx [%l0 + TCB_TPC], %o0
+    wrpr %o0, %g0, %tpc
+    ldx [%l0 + TCB_TNPC], %o0
+    wrpr %o0, %g0, %tnpc
+    ldx [%l0 + TCB_TSTATE], %o0
+    wrpr %o0, %g0, %tstate
+    ldx [%l0 + TCB_TT], %o0
+    wrpr %o0, %g0, %tt
 
-    ld a0, 64(sp)
-    ld a1, 72(sp)
-    ld a2, 80(sp)
-    ld a3, 88(sp)
-    ld a4, 96(sp)
-    ld a5, 104(sp)
-    ld a6, 112(sp)
-    ld a7, 120(sp)
-    ld s0, 128(sp)
-    ld s1, 136(sp)
-    ld s2, 144(sp)
-    ld s3, 152(sp)
-    ld s4, 160(sp)
-    ld s5, 168(sp)
-    ld s6, 176(sp)
-    ld s7, 184(sp)
-    ld s8, 192(sp)
-    ld s9, 200(sp)
-    ld s10, 208(sp)
-    ld s11, 216(sp)
-    ld s12, 224(sp)
-    ld s13, 232(sp)
-    ld ra, 248(sp)
-    ld t1, 16(sp)
-    ld t2, 24(sp)
-    ld t3, 32(sp)
-    ld t4, 40(sp)
-    ld t5, 48(sp)
-    ld t6, 56(sp)
-    ld t0, 8(sp)                 # restore x1 last
+    # Switch to alternate globals; alt %g1 becomes the restore base pointer.
+    rdpr %pstate, %o4
+    wrpr %o4, 1, %pstate
+    mov %l0, %g1
+    ldx [%g1 + TCB_O + 0], %o0
+    ldx [%g1 + TCB_O + 8], %o1
+    ldx [%g1 + TCB_O + 16], %o2
+    ldx [%g1 + TCB_O + 24], %o3
+    ldx [%g1 + TCB_O + 32], %o4
+    ldx [%g1 + TCB_O + 40], %o5
+    ldx [%g1 + TCB_O + 48], %sp
+    ldx [%g1 + TCB_O + 56], %o7
+    ldx [%g1 + TCB_L + 0], %l0
+    ldx [%g1 + TCB_L + 8], %l1
+    ldx [%g1 + TCB_L + 16], %l2
+    ldx [%g1 + TCB_L + 24], %l3
+    ldx [%g1 + TCB_L + 32], %l4
+    ldx [%g1 + TCB_L + 40], %l5
+    ldx [%g1 + TCB_L + 48], %l6
+    ldx [%g1 + TCB_L + 56], %l7
+    ldx [%g1 + TCB_I + 0], %i0
+    ldx [%g1 + TCB_I + 8], %i1
+    ldx [%g1 + TCB_I + 16], %i2
+    ldx [%g1 + TCB_I + 24], %i3
+    ldx [%g1 + TCB_I + 32], %i4
+    ldx [%g1 + TCB_I + 40], %i5
+    ldx [%g1 + TCB_I + 48], %i6
+    ldx [%g1 + TCB_I + 56], %i7
 
-    addi sp, sp, TRAPFRAME_SIZE  # r30 becomes kstack top; sret loads user sp from usp
-    sret
+    # Switch back to normal globals and load the user's %g1..%g7 using %o5.
+    mov %g1, %o5
+    rdpr %pstate, %o4
+    wrpr %o4, 1, %pstate
+    ldx [%o5 + TCB_G + 0], %g1
+    ldx [%o5 + TCB_G + 8], %g2
+    ldx [%o5 + TCB_G + 16], %g3
+    ldx [%o5 + TCB_G + 24], %g4
+    ldx [%o5 + TCB_G + 32], %g5
+    ldx [%o5 + TCB_G + 40], %g6
+    ldx [%o5 + TCB_G + 48], %g7
+    ldx [%o5 + TCB_O + 32], %o4
+    ldx [%o5 + TCB_O + 40], %o5
+    retry

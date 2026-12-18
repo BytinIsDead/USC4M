@@ -1,8 +1,12 @@
-# /sbin/init for XNU-T2M. The kernel starts three user threads on the same
-# image; each thread picks a role from SYS_gettid.
+# /sbin/init for XNU-T2M (T2M ISA v2.0, SPARC V9 user ABI conventions).
+# The kernel starts three user threads on the same image; each thread picks a
+# role from SYS_gettid (%g1 = syscall number, args in %o0..%o5, result in %o0,
+# trap via "ta 0").
 #   1: init      - banner, CRC32C self-test, SIMD demo, yields, exits
 #   2: worker-0  - P-core hint, heartbeats with yield, exits
 #   3: worker-1  - E-core hint, heartbeats with WFI, exits
+#
+# Threads run in register window 0 and use manual stack adjust (no SAVE).
 
 .equ SYS_exit,   0
 .equ SYS_write,  1
@@ -13,173 +17,213 @@
 .entry _start
 
 _start:
-    li t0, SYS_gettid
-    syscall
-    mov s0, t0                   # software thread id
-    li t1, 1
-    beq s0, t1, thread_init
-    li t1, 2
-    beq s0, t1, thread_worker0
-    li t1, 3
-    beq s0, t1, thread_worker1
-    li a0, 2                     # unknown thread: exit(2)
-    li t0, SYS_exit
-    syscall
+    mov SYS_gettid, %g1
+    ta 0
+    mov %o0, %l0                  # software thread id
+    cmp %l0, 1
+    be thread_init
+    nop
+    cmp %l0, 2
+    be thread_worker0
+    nop
+    cmp %l0, 3
+    be thread_worker1
+    nop
+    mov 2, %o0                    # unknown thread: exit(2)
+    mov SYS_exit, %g1
+    ta 0
 bad_tid_halt:
     wfi
-    j bad_tid_halt
+    ba bad_tid_halt
+    nop
 
-# puts: a0 = NUL-terminated string. Leaf helper (no nested calls).
+# puts: %o0 = NUL-terminated string. Leaf helper (uses %o regs only).
 puts:
-    mov t1, a0
-    li t2, 0
+    mov %o0, %o1                  # buf
+    mov 0, %o2                    # len
 puts_len:
-    lbu t3, 0(t1)
-    beqz t3, puts_write
-    addi t1, t1, 1
-    addi t2, t2, 1
-    j puts_len
+    ldub [%o1 + %o2], %o3
+    tst %o3
+    be puts_write
+    nop
+    inc %o2
+    ba puts_len
+    nop
 puts_write:
-    mov a2, t2                   # len
-    mov a1, a0                   # buf
-    li a0, 1                     # stdout
-    li t0, SYS_write
-    syscall
-    ret
+    mov 1, %o0                    # stdout
+    mov SYS_write, %g1
+    ta 0
+    retl
+    nop
 
-# puthex: a0 = 64-bit value; prints "0x" and 16 lowercase hex digits.
+# puthex: %o0 = 64-bit value; prints "0x" and 16 lowercase hex digits.
+# Uses %l0..%l4 as scratch; preserves %l5+ and %o7.
 puthex:
-    addi sp, sp, -48
-    sd ra, 40(sp)
-    mov t3, a0
-    li t6, 0x30                  # '0'
-    sb t6, 16(sp)
-    li t6, 0x78                  # 'x'
-    sb t6, 17(sp)
-    addi t4, sp, 18
-    li t2, 16
+    sub %sp, 48, %sp
+    stx %o7, [%sp + 40]
+    mov %o0, %l0
+    mov 0x30, %o1                 # '0'
+    stb %o1, [%sp + 16]
+    mov 0x78, %o1                 # 'x'
+    stb %o1, [%sp + 17]
+    add %sp, 16, %l2              # buffer start
+    add %l2, 2, %l3               # write pointer
+    mov 16, %l4                   # digit count
 ph_loop:
-    srli t1, t3, 60
-    li t0, 10
-    bltu t1, t0, ph_dec
-    addi t1, t1, 0x57            # 'a' - 10
-    j ph_store
+    srlx %l0, 60, %o1
+    and %o1, 15, %o1
+    cmp %o1, 10
+    blu ph_dec
+    nop
+    add %o1, 0x57, %o1            # 'a' - 10
+    ba ph_store
+    nop
 ph_dec:
-    addi t1, t1, 0x30            # '0'
+    add %o1, 0x30, %o1            # '0'
 ph_store:
-    sb t1, 0(t4)
-    addi t4, t4, 1
-    slli t3, t3, 4
-    addi t2, t2, -1
-    bnez t2, ph_loop
-    addi a0, sp, 16
-    li a1, 18
+    stb %o1, [%l3]
+    inc %l3
+    sllx %l0, 4, %l0
+    dec %l4
+    tst %l4
+    bnz ph_loop
+    nop
+    stb %g0, [%l3]                # NUL terminate for puts
+    mov %l2, %o0
     call puts
-    ld ra, 40(sp)
-    addi sp, sp, 48
-    ret
+    nop
+    ldx [%sp + 40], %o7
+    add %sp, 48, %sp
+    retl
+    nop
 
 # sys_yield: yield the rest of this time slice.
 sys_yield:
-    li t0, SYS_yield
-    syscall
-    ret
+    mov SYS_yield, %g1
+    ta 0
+    retl
+    nop
 
 # ---------------- thread 1: init ----------------
 thread_init:
-    li a0, msg_init_hello
+    set msg_init_hello, %o0
     call puts
+    nop
 
     # CRC32C("123456789") using crc32.w and crc32.b.
-    li s1, crc_str
-    addi s2, zero, -1            # initial CRC 0xFFFFFFFF
-    lw t1, 0(s1)                 # "1234"
-    crc32.w s2, s2, t1
-    lw t1, 4(s1)                 # "5678"
-    crc32.w s2, s2, t1
-    lbu t1, 8(s1)                # "9"
-    crc32.b s2, s2, t1
-    addi t1, zero, -1
-    srli t1, t1, 32              # 0x00000000FFFFFFFF
-    xor s2, s2, t1               # final XOR -> 0x00000000E3069283
+    set crc_str, %o0
+    mov -1, %l1                   # initial CRC 0xFFFFFFFF
+    lduw [%o0], %o1               # "1234"
+    crc32.w %l1, %o1, %l1
+    lduw [%o0 + 4], %o1           # "5678"
+    crc32.w %l1, %o1, %l1
+    ldub [%o0 + 8], %o1           # "9"
+    crc32.b %l1, %o1, %l1
+    set 0xFFFFFFFF, %l2
+    xor %l1, %l2, %l1             # final XOR -> 0x00000000E3069283
 
-    li a0, msg_crc
+    set msg_crc, %o0
     call puts
-    mov a0, s2
+    nop
+    mov %l1, %o0
     call puthex
-    li a0, msg_nl
+    nop
+    set msg_nl, %o0
     call puts
+    nop
 
     # Packed byte SIMD demo: vadd.b8(0x0807060504030201, 0x0101010101010101).
-    li s3, vec_a
-    ld t1, 0(s3)
-    ld t4, 8(s3)
-    vadd.b8 s4, t1, t4
-    li a0, msg_simd
+    set vec_a, %o0
+    ldx [%o0], %l1
+    ldx [%o0 + 8], %l2
+    vadd.b8 %l1, %l2, %l3
+    set msg_simd, %o0
     call puts
-    mov a0, s4
+    nop
+    mov %l3, %o0
     call puthex
-    li a0, msg_nl
+    nop
+    set msg_nl, %o0
     call puts
+    nop
 
-    li s5, 2
+    mov 2, %l5
 init_loop:
-    li a0, msg_init_yield
+    set msg_init_yield, %o0
     call puts
+    nop
     call sys_yield
-    addi s5, s5, -1
-    bnez s5, init_loop
+    nop
+    dec %l5
+    tst %l5
+    bnz init_loop
+    nop
 
-    li a0, msg_init_exit
+    set msg_init_exit, %o0
     call puts
-    li a0, 0
-    li t0, SYS_exit
-    syscall
+    nop
+    mov 0, %o0
+    mov SYS_exit, %g1
+    ta 0
 init_halt:
     wfi
-    j init_halt
+    ba init_halt
+    nop
 
 # ---------------- thread 2: worker-0 (performance hint) ----------------
 thread_worker0:
     hint 1
-    li a0, msg_w0_hint
+    set msg_w0_hint, %o0
     call puts
-    li s1, 3
+    nop
+    mov 3, %l5
 w0_loop:
-    li a0, msg_w0_hb
+    set msg_w0_hb, %o0
     call puts
+    nop
     call sys_yield
-    addi s1, s1, -1
-    bnez s1, w0_loop
-    li a0, msg_w0_exit
+    nop
+    dec %l5
+    tst %l5
+    bnz w0_loop
+    nop
+    set msg_w0_exit, %o0
     call puts
-    li a0, 0
-    li t0, SYS_exit
-    syscall
+    nop
+    mov 0, %o0
+    mov SYS_exit, %g1
+    ta 0
 w0_halt:
     wfi
-    j w0_halt
+    ba w0_halt
+    nop
 
 # ---------------- thread 3: worker-1 (efficiency hint, WFI idle) ----------------
 thread_worker1:
     hint 2
-    li a0, msg_w1_hint
+    set msg_w1_hint, %o0
     call puts
-    li s1, 3
+    nop
+    mov 3, %l5
 w1_loop:
-    li a0, msg_w1_hb
+    set msg_w1_hb, %o0
     call puts
+    nop
     wfi
-    addi s1, s1, -1
-    bnez s1, w1_loop
-    li a0, msg_w1_exit
+    dec %l5
+    tst %l5
+    bnz w1_loop
+    nop
+    set msg_w1_exit, %o0
     call puts
-    li a0, 0
-    li t0, SYS_exit
-    syscall
+    nop
+    mov 0, %o0
+    mov SYS_exit, %g1
+    ta 0
 w1_halt:
     wfi
-    j w1_halt
+    ba w1_halt
+    nop
 
 # ---------------- data ----------------
 msg_init_hello:

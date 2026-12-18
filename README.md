@@ -1,22 +1,22 @@
 # Thingmabob: Kestrel T2M + XNU-T2M
 
-**Kestrel T2M** is an OpenSPARC T2-inspired, 64-bit mobile CPU and instruction set (**T2M ISA v1.0**). It keeps the threaded, in-order philosophy of OpenSPARC T2 and trades server width for packed SIMD, CRC32C, atomics, superpage memory protection and power hints.
+**Kestrel T2M** is an OpenSPARC T2-inspired, 64-bit mobile CPU built on the openly published **SPARC V9** instruction set. **T2M ISA v2.0** uses the SPARC V9 manual's encodings and semantics for a base integer subset, and adds mobile extensions in the V9 `IMPDEP1` opcode and implementation-dependent ASRs: packed integer SIMD, CRC32C, `wfi`, `hint`, and a small Micro-MMU.
 
 **Thingmabob** is the SoC around the CPU. **XNU-T2M** is its custom kernel, built as a clean-room fork of the XNU *architecture* (Mach core, BSD syscall layer, IOKit drivers, Platform Expert). A full-system emulator, an RTL core prototype, an assembler and tests are included.
 
-> **Scope in one line:** an emulator-verified CPU, ISA, SoC and kernel stack, plus a bare-metal RTL prototype. It is **not** SPARC V9 binary-compatible, **not** Apple XNU source, and **not** silicon. All energy numbers come from an analytical model.
+> **Scope in one line:** an emulator-verified CPU, ISA, SoC and kernel stack, plus a bare-metal RTL prototype. It is **not** a complete SPARC V9 implementation, **not** Apple XNU source, and **not** silicon. All energy numbers come from an analytical model.
 
 ## What is in the box
 
 | Part | Name | What it is |
 | --- | --- | --- |
 | CPU | **Kestrel T2M** | 4-strand P-core RTL prototype; 2-strand E-core via `NUM_STRANDS`; SoC spec is 2 P-cores + 2 E-cores = 12 hardware threads |
-| ISA | **T2M ISA v1.0** | 32-bit fixed encoding, 32 × 64-bit registers, little-endian, no delay slots, no register windows; packed SIMD, CRC32C, LR/SC, `wfi`, `hint`, 4 MiB Micro-MMU |
+| ISA | **T2M ISA v2.0** | SPARC V9 base integer subset (32 × 64-bit registers, 8 register windows, alternate globals, `PC`/`nPC` delay slots, big-endian instructions, little-endian data via `PSTATE.CLE`) + T2M mobile extensions (9 packed SIMD ops, 2 CRC32C ops, `wfi`/`hint`, CAS/SWAP/LDSTUB from V9, 4 MiB Micro-MMU via ASRs 16–31) |
 | SoC | **Thingmabob (THMB-1000)** | Core cluster, 64 MiB RAM, MMIO devices: UART0, SYSINFO, TIMER, PMU, GPIO, FINISHER |
-| Kernel | **XNU-T2M 1.0** | Clean-room XNU-shaped kernel: Mach trap/scheduler, BSD syscalls, IOKit drivers, Platform Expert; boots a 936-byte T2X1 `/sbin/init` with 3 threads |
-| Emulator | **t2emu** | Full-system reference model with privilege, traps, Micro-MMU, timer IRQs, WFI fast-forward, MMIO, statistics and analytical energy model |
-| RTL | **Kestrel T2M core** | Bare-metal 4-strand prototype: base ISA, SIMD, CRC32C, LR/SC, WFI, `rdasr`, decode-only `hint`; simulated in Icarus Verilog (the RTL test covers 4-strand sums, SIMD, CRC32C and WFI parking; LR/SC is implemented but not yet covered by the RTL test) |
-| Tools | **t2asm** | Python two-pass assembler with T2X1 container output |
+| Kernel | **XNU-T2M 1.0** | Clean-room XNU-shaped kernel: Mach trap/scheduler, BSD syscalls, IOKit drivers, Platform Expert; boots a 1,096-byte T2X1 `/sbin/init` with 3 threads |
+| Emulator | **t2emu** | Full-system reference model with SPARC V9 register windows, privilege, traps, Micro-MMU, timer IRQs, WFI fast-forward, MMIO, statistics and analytical energy model |
+| RTL | **Kestrel T2M core** | Bare-metal 4-strand prototype: big-endian fetch, `PC`/`nPC` delay slots, flat 32-register window (`CWP = 0`), ALU/shifts/`MULX`, loads/stores, `Bicc`/`CALL`/`JMPL`, `RD`/`WR`/`RDPR`/`WRPR` subset, 9 SIMD ops + CRC32C, WFI and `hint`; simulated in Icarus Verilog |
+| Tools | **t2asm** | Python two-pass SPARC V9-style assembler (raw, T2X1, `--hex`, `--hexbytes`) |
 
 ## Verified results
 
@@ -24,16 +24,17 @@ These are the results observed in this workspace. They are simulated or modeled 
 
 | Check | Observed result | Engine |
 | --- | --- | --- |
-| ISA conformance (`tests/isa_test.s`) | **50/50 checks pass**, exit 0, 512 cycles | t2emu |
-| XNU-T2M boot (`tests/run_tests.sh`) | **exit 0**; 24,831 cycles; 14,548 retired; 10,249 idle; 34 traps; 3 timer IRQs; 31 syscalls; 6 WFI; hints perf 1 / efficient 1; LEDs `0x03` | t2emu |
-| Modeled energy for the boot run | **3.27 µJ dynamic, 4.02 µJ total**, ≈226.5 mW average at 1.4 GHz with 42 mW static baseline | t2emu analytical model |
-| 64-byte packed-add benchmark | scalar **577 cycles** vs `vadd.b8` **65 cycles** (**8.88×** fewer cycles); matching checksum `0x80` | t2emu microbenchmark, strand 0 |
-| RTL 4-strand test (`tests/rtl_test.s`) | **PASS at cycle 3556**; sums `13ba, 19a5a, 320fa, 4a79a`; `vadd.b8` = `0908070605040302` on all strands; done flags `1 1 1 1`; CRC32C passes | Icarus Verilog 12.0 |
+| ISA conformance (`tests/isa_test.s`) | **115/115 checks pass**, exit 0, 1,771 cycles; 8 traps, SIMD 9 / CRC 2 retired, hints perf 1 / efficient 1 | t2emu |
+| XNU-T2M boot (`tests/run_tests.sh`) | **exit 0**; 47,629 cycles; 34,406 retired; 34,441 active; 13,188 idle; 35 traps; 4 timer IRQs; 31 syscalls; 6 WFI; hints perf 1 / efficient 1; LEDs `0x04`; DVFS request 2; strand retired `[34391, 5, 5, 5]` | t2emu |
+| Modeled energy for the boot run | **8.07 µJ dynamic, 9.50 µJ total**, ≈279.3 mW average at 1.4 GHz with 42 mW static baseline (0.0340 ms simulated) | t2emu analytical model |
+| 64-byte packed-add benchmark | scalar **641 cycles** (`0x281`) vs `vadd.b8` **73 cycles** (`0x49`) (**8.78×** fewer cycles); matching checksum `0x80` | t2emu microbenchmark, strand 0 |
+| RTL 4-strand test (`tests/rtl_test.s`) | **PASS at cycle 5262**; sums `13ba, 19a5a, 320fa, 4a79a`; `vadd.b8` = `0908070605040302` on all strands; done flags `1 1 1 1`; CRC32C passes | Icarus Verilog 12.0 |
+| 4-strand test on emulator | exit 0, 2,631 cycles, `vadd.b8` retired 4 times, CRC 3 times | t2emu |
 | Full test runner (`make test`) | **6 passed, 0 failed, 0 skipped** when Icarus Verilog is available; RTL case is skipped cleanly otherwise | t2emu + Icarus |
 
 The XNU-T2M boot output reports CRC32C("123456789") = `0x00000000e3069283` and `vadd.b8` = `0x0908070605040302`; both match the expected values.
 
-The 8.88× figure is an emulator ISA-level microbenchmark with modeled cycles. It is not a silicon speedup claim.
+The 8.78× figure is an emulator ISA-level microbenchmark with modeled cycles. It is not a silicon speedup claim.
 
 ## Quick start
 
@@ -46,7 +47,7 @@ Requirements:
 ```bash
 make test        # 6 checks; simulates RTL if iverilog is on PATH, otherwise skips it
 make run-os      # boots XNU-T2M and prints UART log + statistics
-make isa-test    # 50-check ISA conformance test
+make isa-test    # 115-check ISA conformance test
 make bench       # scalar vs vadd.b8 microbenchmark
 make rtl-test    # compile and simulate the RTL core with Icarus Verilog
 make clean       # remove build/
@@ -74,11 +75,11 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 
 ## How the pieces fit
 
-- **CPU:** Four strands share one in-order engine and take turns issuing. Each strand has its own 32 × 64-bit register file, PC and LR/SC reservation. The working RTL prototype implements this core at 2 cycles per instruction; the emulator retires up to one instruction per cycle across strands. See [docs/architecture.md](docs/architecture.md).
-- **ISA:** T2M keeps 64-bit registers, `r0 = 0`, `sethi`, traps and ASRs from SPARC V9, then removes delay slots and register windows and adds mobile extensions. Full reference: [docs/isa.md](docs/isa.md).
+- **CPU:** Four strands share one in-order engine and take turns issuing. Each strand has its own register file (globals, alternate globals, 8 windows of outs/locals/ins), `PC`/`nPC`, condition codes, trap state and ASRs. The emulator implements the full T2M ISA v2.0; the RTL prototype implements the bare-metal subset at 2 cycles per instruction. See [docs/architecture.md](docs/architecture.md).
+- **ISA:** T2M ISA v2.0 takes its encodings, instruction formats, register-window model, delayed control transfer, trap mechanism and integer semantics from the SPARC V9 manual, then adds packed SIMD, CRC32C, `wfi`/`hint` and the Micro-MMU/SoC ASRs. Full reference: [docs/isa.md](docs/isa.md).
 - **SoC:** Thingmabob adds flat RAM, a 4 MiB-superpage Micro-MMU and six MMIO devices. The 2P + 2E cluster is specified; the RTL and boot demo exercise one 4-strand P-core. See [docs/thingmabob.md](docs/thingmabob.md).
-- **Kernel:** XNU-T2M boots from reset, builds a four-entry page table, probes Thingmabob through Platform Expert, loads the T2X1 initrd, creates three Mach threads, enters user mode with `sret`, preempts with a 6000-cycle timer quantum and powers off after all threads exit. See [xnu-t2m/README.md](xnu-t2m/README.md).
-- **Emulator:** `t2emu` is the reference model for everything the RTL does not implement yet (Micro-MMU, privilege, traps, timer IRQs). It also emits statistics and the analytical energy model.
+- **Kernel:** XNU-T2M boots from reset, builds a 32 KiB V9 trap table and a root page table, enables the Micro-MMU, probes Thingmabob through Platform Expert, loads the T2X1 initrd, creates three Mach threads (each with a 0x140-byte TCB), enters user mode with `RETRY`, takes syscalls on `ta 0` (TT 0x100) and timer preemption on TT 0x04A every 6000 cycles, and powers off after all threads exit. See [xnu-t2m/README.md](xnu-t2m/README.md).
+- **Emulator:** `t2emu` is the reference model for everything the RTL does not implement (register windows in use, privilege, traps, timer IRQs, CAS/SWAP/LDSTUB, Micro-MMU). It also emits statistics and the analytical energy model.
 
 ## Repository layout
 
@@ -89,22 +90,22 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 ├── bench/vector_bench.s     64-byte scalar vs packed vadd.b8 microbenchmark
 ├── docs/
 │   ├── architecture.md      CPU/emulator design, cycle and energy models, limits
-│   ├── isa.md               T2M ISA v1.0 reference
+│   ├── isa.md               T2M ISA v2.0 reference (SPARC V9 base + T2M extensions)
 │   └── thingmabob.md        SoC, memory map, MMIO devices
 ├── emu/t2emu.cpp            full-system emulator (C++17, no dependencies)
 ├── rtl/
-│   ├── kestrel_t2m_core.v   bare-metal 4-strand RTL prototype
+│   ├── kestrel_t2m_core.v   bare-metal 4-strand RTL prototype (SPARC V9 subset)
 │   └── tb_kestrel.v         64 KiB testbench + finisher
 ├── tests/
-│   ├── isa_test.s           50-check ISA conformance suite (adds read-only MMIO checks)
+│   ├── isa_test.s           115-check ISA conformance suite
 │   ├── rtl_test.s           4-strand CMT + SIMD + CRC32C test
 │   ├── run_tests.sh         end-to-end runner used by `make test`
-├── tools/t2asm.py           two-pass T2M assembler (raw + T2X1 output)
+├── tools/t2asm.py           two-pass SPARC V9-style T2M assembler (raw, T2X1, hex)
 ├── user/init.s              T2X1 /sbin/init with three thread roles
 └── xnu-t2m/                 clean-room XNU-shaped kernel
     ├── include/kernel.inc
-    ├── arch/t2m/            reset, Micro-MMU setup, image composition
-    ├── osfmk/t2m/           trap layer, TCB scheduler
+    ├── arch/t2m/            reset, trap table, Micro-MMU setup, image composition
+    ├── osfmk/t2m/           trap entry/return, TCB scheduler
     ├── bsd/kern/            BSD init + syscalls
     ├── iokit/Drivers/       UART0, timer, GPIO helpers
     ├── pexpert/thingmabob/  Platform Expert probe
@@ -113,19 +114,19 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 
 ## Scope and honest limits
 
-- **Not SPARC V9 compatible.** T2M is SPARC V9 / OpenSPARC T2 *inspired*. It has a new opcode map, 8-bit primary opcode, little-endian memory, no register windows and no delay slots. Existing SPARC binaries do not run.
+- **Not a complete SPARC V9 implementation.** T2M ISA v2.0 implements a base integer subset with standard V9 encodings and semantics: no floating point or VIS (FP opcodes trap `fp_disabled`), no BPr/MOVr/MULScc/TADDcc/TSUBcc, no V9 MMU (replaced by the T2M Micro-MMU), no RED/error state, and `MEMBAR`/`STBAR` do not add ordering beyond the sequential reference model. The platform runs with little-endian data (`PSTATE.CLE = 1`), unlike typical SPARC V9 systems, and the T2M ASRs/MMU are implementation-specific, so existing SPARC V9/OpenSPARC binaries do not run unmodified.
 - **XNU-T2M is clean-room.** It follows XNU's layer split, but it contains no Apple source code and is not Darwin-compatible. It is a fork of the design, not a source fork. It is not a UNIX implementation beyond a small init/syscall environment.
-- **RTL is a prototype, not a chip.** The RTL implements the base ISA, SIMD, CRC32C, LR/SC, `wfi` and `rdasr`; `hint` decodes as a no-op. It has no Micro-MMU, privilege modes or traps (the emulator and kernel implement those), no caches, no FPU, no branch prediction and no real memory bus. Its testbench has 64 KiB of RAM and a finisher watch only.
+- **RTL is a prototype, not a chip.** The RTL implements a bare-metal V9 subset (flat window with `CWP = 0`, integer ALU/shifts/`MULX`, loads/stores, `Bicc`/`CALL`/`JMPL`, `RD`/`WR`/`RDPR`/`WRPR` subset), SIMD, CRC32C, `wfi` and decode-only `hint`. It has no Micro-MMU, privilege modes, traps, register-window rotation, `SAVE`/`RESTORE`, CAS/SWAP/LDSTUB, caches, FPU, branch prediction or real memory bus. Its testbench has 64 KiB of RAM and a finisher watch only.
 - **One P-core is exercised.** The kernel and emulator run four hardware strands, but the kernel scheduler currently multiplexes its three user threads on strand 0 and parks strands 1–3 in `wfi`. The 2P + 2E cluster (12 threads) is the SoC specification; the working prototype instantiates one 4-strand P-core. `hint 1` / `hint 2` are recorded by the PMU model, not dispatched to separate physical E-cores.
 - **No floating-point unit.** Mobile SIMD is integer packed 8/16/32-bit arithmetic plus CRC32C.
 - **Energy and cycle results are modeled.** `t2emu` uses a per-instruction cost table, 42 mW static power and a 1.4 GHz clock assumption. The constants are illustrative and not calibrated against any silicon. The vector benchmark is an emulator microbenchmark.
-- **Kernel gaps.** No Mach IPC, VM objects, VFS, networking, dynamic kext loading or SMP scheduler; one shared 4 MiB user page; the T2X1 CRC32C header field is checked by the host test, not yet by the kernel.
-- **Test coverage gaps.** The RTL test exercises four-strand sums, `vadd.b8`, CRC32C, done flags and WFI parking; RTL LR/SC and some store-lane paths are implemented but not covered by that test. Emulator tests do not yet cover page faults, privilege violations, illegal instructions, kernel panic, or syscall error returns (`EBADF`/`EFAULT`/`ENOSYS`).
+- **Kernel gaps.** No Mach IPC, VM objects, VFS, networking, dynamic kext loading or SMP scheduler; one shared 4 MiB user page; the T2X1 CRC32C header field is checked by the host test, not yet by the kernel; no full V9 window spill/fill handlers.
+- **Test coverage gaps.** The emulator ISA test covers 115 checks including all 9 SIMD ops and both CRC32C ops, traps (illegal, privileged opcode, divide-by-zero, unaligned, `ta` traps), user mode, CAS/SWAP/LDSTUB, ASRs, windows `SAVE`/`RESTORE` and MMIO. It does not cover Micro-MMU page/permission faults, window spill/fill/clean_window trap entry, `SAVED`/`RESTORED`, kernel panic, or syscall error returns (`EBADF`/`EFAULT`/`ENOSYS`). The RTL test exercises four-strand sums, `vadd.b8`, CRC32C, done flags and WFI parking; RTL `CALL`/`JMPL`, signed/halfword loads and stores, `hint`, branch-annul/`BN` and 32-bit ICC edge cases and unsupported-opcode halts are implemented but not covered by that test.
 - **No hardware measurements.** Nothing here was synthesized, placed, routed or taped out. Speed and power claims are limited to the simulator and analytical model.
 
 ## Documentation
 
-- [T2M ISA v1.0 reference](docs/isa.md)
+- [T2M ISA v2.0 reference](docs/isa.md)
 - [Architecture, cycle model, energy model and verification](docs/architecture.md)
 - [Thingmabob SoC and device map](docs/thingmabob.md)
 - [XNU-T2M kernel guide](xnu-t2m/README.md)

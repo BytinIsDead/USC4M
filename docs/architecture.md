@@ -1,20 +1,38 @@
 # Kestrel T2M Architecture
 
-This document covers the CPU and ISA design, the emulator's timing and energy models, the RTL prototype, and what was verified.
+This document covers the CPU and ISA design, the emulator's timing and energy
+models, the RTL prototype, and what was verified.
 
 ## 1. Design goals
 
-OpenSPARC T2 (UltraSPARC T2) is a throughput-first server processor: 8 cores × 8 strands (64 hardware threads), two integer execution pipelines per core, floating-point and crypto units, 16 KiB I-cache and 8 KiB D-cache per core, a shared 4 MiB L2, and a large server I/O and power envelope.
+OpenSPARC T2 (UltraSPARC T2) is a throughput-first server processor: 8 cores × 8
+strands (64 hardware threads), two integer execution pipelines per core,
+floating-point and crypto units, 16 KiB I-cache and 8 KiB D-cache per core, a
+shared 4 MiB L2, and a large server I/O and power envelope.
 
-Kestrel T2M keeps the core idea — **in-order multithreading hides latency without an out-of-order engine** — and re-cuts it for a phone-class budget:
+Kestrel T2M keeps the core idea — **in-order multithreading hides latency
+without an out-of-order engine** — and re-cuts it for a phone-class budget on
+top of the open SPARC V9 architecture:
 
-1. **Fewer strands, smaller cores.** 4 strands per P-core and 2 per E-core. Spec cluster: 2 P-cores + 2 E-cores = 12 hardware threads.
-2. **Less per-thread state and decode.** No register windows, no branch delay slots, a flat 32 × 64-bit register file per strand, one 8-bit primary opcode, little-endian memory.
-3. **Mobile work in the ISA.** Packed integer SIMD, a CRC32C step instruction, LR/SC atomics, `wfi` and `hint`.
-4. **Small translation tables.** A one-level Micro-MMU with 4 MiB superpages: four entries cover the entire Thingmabob platform.
-5. **Power-aware hooks.** P/E affinity hints, wait-for-interrupt, a PMU DVFS request register and an energy counter.
+1. **Fewer strands, smaller cores.** 4 strands per P-core and 2 per E-core.
+   Spec cluster: 2 P-cores + 2 E-cores = 12 hardware threads.
+2. **Open SPARC V9 base.** T2M ISA v2.0 uses the published SPARC V9 encodings
+   and semantics for integer code: 32 × 64-bit registers, alternate globals,
+   8 register windows, `PC`/`nPC` delayed control transfer, V9 trap entry and
+   integer condition codes, big-endian instruction fetch. No new base opcode
+   map is invented.
+3. **Mobile work in the ISA.** Packed integer SIMD and CRC32C in the V9
+   `IMPDEP1` opcode, plus `wfi` and `hint` in `IMPDEP1` with i=1.
+4. **Small translation tables.** A one-level Micro-MMU with 4 MiB superpages
+   controlled by ASR `%mmu`; four entries cover the whole platform.
+5. **Power-aware hooks.** P/E affinity hints, wait-for-interrupt, a PMU DVFS
+   request register and an energy counter.
+6. **Little-endian platform data.** The platform runs with `PSTATE.CLE = 1`
+   and `TLE = 1`, while instruction words stay big-endian as SPARC V9 requires.
 
-The result is deliberately **not** SPARC V9 binary-compatible. See [isa.md](isa.md) for the complete instruction reference.
+The result is a **base integer subset of SPARC V9** with T2M-specific
+MMU/ASR/mobile extensions — not a complete V9 implementation. See
+[isa.md](isa.md) for the complete reference and the exact omissions.
 
 ## 2. CPU model
 
@@ -22,9 +40,10 @@ The result is deliberately **not** SPARC V9 binary-compatible. See [isa.md](isa.
         Kestrel T2M P-core (spec: 2 P-cores + 2 E-cores; prototype: 1 P-core)
  ┌──────────────────────────────────────────────────────────────────────┐
  │  Strand 0      Strand 1      Strand 2      Strand 3                  │
- │  RF, PC        RF, PC        RF, PC        RF, PC                    │
- │  ASRs          ASRs          ASRs          ASRs                     │
- │  LR/SC resv.   LR/SC resv.   LR/SC resv.   LR/SC resv.               │
+ │  RF, PC/nPC    RF, PC/nPC    RF, PC/nPC    RF, PC/nPC               │
+ │  ICC, PSTATE   ICC, PSTATE   ICC, PSTATE   ICC, PSTATE               │
+ │  ASRs, traps   ASRs, traps   ASRs, traps   ASRs, traps               │
+ │  timer cmp     timer cmp     timer cmp     timer cmp                 │
  └────────┬───────────┬───────────┬───────────┬─────────────────────────┘
           └───────────┴─────┬─────┴───────────┘
                     round-robin issue (one instruction at a time)
@@ -32,96 +51,207 @@ The result is deliberately **not** SPARC V9 binary-compatible. See [isa.md](isa.
         fetch ──► decode ──► execute ──► writeback / memory
                             │
    ┌────────────┬───────────┼───────────┬────────────┬─────────────┐
-   │ INT ALU    │ Branch    │ LSU       │ SIMD      │ CRC32C      │
-   │ add/sub…   │ compare&  │ load/store│ 8B/4H/2W  │ crc32.b/.w  │
-   │ mul        │ jump      │ LR/SC     │ packed +  │             │
-   │            │           │ fence     │ min/max   │             │
+   │ INT ALU    │ Bicc/CALL │ LSU       │ SIMD      │ CRC32C      │
+   │ add/sub…   │ JMPL/Tcc  │ load/store│ 8B/4H/2W  │ crc32.b/.w  │
+   │ mul/div    │ PC/nPC    │ SWAP/CAS  │ packed +  │             │
+   │ shifts     │ delay slot│ LDSTUB    │ min/max   │             │
    └────────────┴───────────┴───────────┴───────────┴─────────────┘
-       system/power: rdasr, wrasr, trap, sret, wfi, hint
+       system: RD/WR, RDPR/WRPR, SAVE/RESTORE, MEMBAR, ta, done/retry,
+               wfi, hint, IMPDEP1 mobile extensions, Micro-MMU (emulator)
 ```
+
+### Strand state
+
+- **Registers:** `%g0`–`%g7` (normal and alternate sets selected by
+  `PSTATE.AG`), `%o0`–`%o7`, `%l0`–`%l7`, `%i0`–`%i7` per window; 8 windows
+  selected by `CWP`, where window *w*'s ins are window *w*−1's outs
+  (`NWINDOWS = 8`).
+- **Control:** `PC` and `nPC` (reset `0` and `4`); a taken branch/jump puts the
+  target in `nPC` and executes the delay-slot instruction at the old `nPC`.
+- **Integer unit:** `Y`, `CCR` (icc bits 3:0, xcc bits 7:4), `ASI`, `TICK`
+  (reads simulated `mtime`), `FPRS` (no FPU).
+- **Privileged/trap state:** `PSTATE`, `TL` (`MAXTL = 2`), `PIL`, `TPC`,
+  `TNPC`, `TSTATE`, `TT`, `TBA`, `CWP`, `CANSAVE`, `CANRESTORE`, `CLEANWIN`,
+  `OTHERWIN`, `WSTATE`, and `%gl`.
+- **T2M ASRs 16–31:** `%mmu`, `%faddr`, `%fstat`, `%tid`, `%energy`, `%hint`,
+  `%ksp`, `%tcb`, and eight privileged scratch ASRs.
+- **Scheduling state:** per-strand `mtimecmp`, wait flag, retired counter.
+
+`VER` (`RDPR %ver`) reports `0x0000000100000207` (V9 Figure 26 layout:
+manufacturer 0, implementation 1, mask 0, `MAXTL = 2`, `MAXWIN = NWINDOWS − 1 = 7`).
 
 ### Fine-grained multithreading
 
-- Each strand owns its full architectural state: 32 × 64-bit registers, PC, privilege, trap registers, reservation address, wait state and timer compare value.
-- One P-core has 4 strands; an E-core uses the same design with `NUM_STRANDS = 2`.
-- The issue stage is in-order and round-robin: if the selected strand is waiting (for example, after `wfi` until its timer compare expires), the core tries the next strand. No out-of-order structures or branch predictor are modeled.
-- The emulator runs one instruction per simulated cycle across the strand ring. The RTL prototype uses a two-phase FETCH/EXEC state machine and retires one instruction per two cycles. **Cycle counts are therefore model-specific**; the same test takes 1,778 cycles in the emulator and 3,556 cycles in the RTL testbench.
+- Each strand owns its full architectural state as listed above.
+- One P-core has 4 strands; an E-core uses the same design with
+  `NUM_STRANDS = 2` (the RTL is parameterized; the emulator defaults to 4 and
+  supports 1–4 via `--strands`).
+- The issue stage is in-order and round-robin: if the selected strand is
+  waiting (after `wfi` until its timer compare expires), the core tries the
+  next strand. No out-of-order structures or branch predictor are modeled.
+- The emulator executes one instruction per simulated step across the strand
+  ring (traps replace the trapping instruction's step; WFI idle time is
+  fast-forwarded in bulk). The RTL prototype uses a two-phase FETCH/EXEC state
+  machine and retires one instruction per two cycles. **Cycle counts are
+  therefore model-specific**: the same 4-strand test takes 2,631 cycles in the
+  emulator and 5,262 cycles in the RTL testbench (exactly 2×).
 
-### Pipeline and implementation coverage
+### Implementation coverage
 
 | Feature | Emulator `t2emu` | RTL `rtl/kestrel_t2m_core.v` |
 | --- | --- | --- |
-| Base integer ISA, branches, jumps | Yes | Yes |
-| Loads/stores | Yes | Yes (64-bit aligned data port + byte strobes) |
+| SPARC V9 integer ALU, shifts, `MULX`, `UDIVX`/`SDIVX` | Yes (plus deprecated `UMUL`/`SMUL`/`UDIV`/`SDIV`, `ADDC`/`SUBC`, `POPC`, `MOVcc`) | ALU `add/sub/and/or/xor/andn/orn/xnor` (+cc), `addcc`/`subcc`, shifts `sll/srl/sra` + `*x`, `MULX`; no divide/`popc`/`movcc` |
+| Delayed control transfer | `Bicc`, `BPcc`, `CALL`, `JMPL`, `RETURN`, `Tcc`, DONE/RETRY, annul | `Bicc` (all 16 cond + annul), `CALL`, `JMPL`; no `RETURN`/`Tcc`/DONE/RETRY |
+| Loads/stores | All V9 byte/half/word/extended loads & stores, alternate-space `*A` forms | `ldub/lduh/lduw/ldsb/ldsh/ldsw/ldx`, `stb/sth/stw/stx`; no alternate space |
+| Atomics (`SWAP`, `LDSTUB`, `CASA`/`CASXA` + ASI forms) | Yes (per V9 A.9; CASA requires write permission even on mismatch) | Not implemented (unsupported opcode halts) |
+| Register windows / alt globals | 8 windows, `SAVE`/`RESTORE`/`SAVED`/`RESTORED`, spill/fill/clean_window traps, `PSTATE.AG` | Flat 32 registers per strand (`CWP = 0`); no alt globals, no `SAVE`/`RESTORE` |
 | Packed SIMD (9 ops) | Yes | Yes |
 | CRC32C (`crc32.b`, `crc32.w`) | Yes | Yes |
-| LR/SC atomics, `fence` | Yes | Yes |
-| `wfi` | Yes | Yes |
-| `hint` | Yes: sets hint ASR and records stats | Decoded as no-op (no hint state or PMU counters) |
-| ASRs | Full set (threadid, tvec, epc, cause, tval, ksp, hint, cycle, sstatus, mmu, usp) | `rdasr` for threadid and cycle; no writable ASR state |
-| Privilege levels | User + kernel | No (bare metal only) |
-| Traps, `trap`, `sret`, timer IRQ | Yes | No |
+| `wfi` | Yes: waits for `mtime >= mtimecmp[strand]`, idle fast-forward | Yes: parks the strand |
+| `hint 0/1/2` | Yes: sets `%hint` ASR, counts stats | Decoded as no-op (no hint state) |
+| State/ASR access | `RD`/`WR` implemented selectors 0, 2, 3, 4, 5, 6 and 16–31 (`%tid`, `%energy`, `%faddr`, `%fstat` read-only); `RDPR`/`WRPR` all listed privileged registers | `RD %tid`, `RD %tick`; `RDPR %pstate/%cansave/%ver`; `WR`/`WRPR` accepted as no-op |
+| Privilege levels | User + kernel (`PSTATE.PRIV`) | No (bare metal only) |
+| Traps, `ta`, `DONE`/`RETRY`, timer IRQ | Yes | No |
 | T2M Micro-MMU | Yes | No |
 | Timer / UART / GPIO / finisher | Yes | Finisher watch in testbench only |
 | Caches, FPU, branch prediction | Not modeled | Not implemented |
-| Hardware threads | 4 strands | 4 strands, parameterized `NUM_STRANDS`, `CORE_ID` |
+| Hardware threads | 4 strands (1–4 via `--strands`) | 4 strands, parameterized `NUM_STRANDS`, `CORE_ID` |
 
 ### RTL prototype details
 
-- Top module: `kestrel_t2m_core #(NUM_STRANDS=4, CORE_ID=0)` in `rtl/kestrel_t2m_core.v`.
-- Ports: clock/reset; combinational instruction memory (`imem_addr`, `imem_rdata`); data memory (`dmem_we`, `dmem_addr`, `dmem_wdata`, `dmem_wstrb`, `dmem_rdata`); `cycle_count`; `halt_code`; `all_idle`.
-- State: per-strand register file (flattened `NUM_STRANDS * 32` words), PC, waiting mask, and LR/SC reservation word/valid bit. A global round-robin pointer selects the next strand; a 2-state FETCH/EXEC FSM gives one instruction every 2 cycles.
-- `cycle_count` is 32 bits. Unsupported system operations halt the strand and set `halt_code`.
-- Testbench `rtl/tb_kestrel.v` provides 64 KiB of RAM, loads a byte-per-line hex image made by `t2asm --hexbytes`, watches the finisher address `0x1000FF00`, and prints the final memory results and a `PASS` line.
-- Simulation is run with Icarus Verilog (`-g2005`). The RTL has no caches, no MMU, no trap logic and no privilege checks. The full-system behavior lives in `t2emu` and XNU-T2M.
+- Top module: `kestrel_t2m_core #(NUM_STRANDS=4, CORE_ID=0)` in
+  `rtl/kestrel_t2m_core.v`.
+- Ports: clock/reset; combinational instruction memory (`imem_addr`,
+  `imem_rdata`, fetched big-endian); data memory (`dmem_we`, `dmem_addr`,
+  `dmem_wdata`, `dmem_wstrb`, `dmem_rdata`, 64-bit little-endian aligned
+  word); `cycle_count`; `halt_code`; `all_idle`.
+- State: per-strand register file (flattened `NUM_STRANDS * 32` words), `PC`
+  and `nPC`, icc (`N/Z/V/C`), waiting mask, and per-strand retired state. A
+  global round-robin pointer selects the next strand; a 2-state FETCH/EXEC
+  FSM retires one instruction every 2 cycles.
+- Decode: V9 instruction fields (big-endian word) — Format 2 (`SETHI`, `Bicc`),
+  Format 1 (`CALL`), Format 3 op=2 (ALU/system/IMPDEP1) and op=3
+  (loads/stores). `halt_code` records the first faulting strand's error:
+  `1` = unsupported/illegal opcode, `2` = misaligned access. Unsupported
+  system/trap instructions and CAS/SWAP/LDSTUB halt the strand.
+- `cycle_count` is 32 bits. Note the RTL does not implement `SAVE`/`RESTORE`,
+  window rotation, alternate globals, traps/privilege, or the Micro-MMU.
+- Testbench `rtl/tb_kestrel.v` provides 64 KiB of RAM (instructions read
+  big-endian, data little-endian), loads a byte-per-line hex image made by
+  `t2asm --hexbytes`, watches the finisher address `0x1000FF00`, and prints
+  the final memory results and a `PASS` line.
+- Simulation is run with Icarus Verilog (`-g2005`).
 
 ## 3. T2M Micro-MMU
 
-The Micro-MMU is optional; when ASR `mmu` bit 0 is clear, addresses pass through untranslated (bare mode, used by reset code and bare-metal tests). When enabled:
+The Micro-MMU replaces the SPARC V9 MMU and is controlled by ASR `%mmu`
+(selector 16). When bit 0 is clear, addresses pass through untranslated and no
+permission checks occur (bare mode, used by reset code and bare-metal tests).
+When enabled:
 
-- Virtual address: VPN = `va[31:22]` (10 bits, 0..1023), page offset = `va[21:0]` (4 MiB pages).
-- Root table: 1024 × 4-byte PTEs at physical `mmu & ~0xFFF`; the kernel puts it at `0x000F0000`.
-- Translation: read PTE at `root + VPN*4`; physical address = `(pte[31:22] << 22) | offset`.
+- Virtual address: VPN = `va[31:22]` (10 bits, 0..1023), page offset =
+  `va[21:0]` (4 MiB pages).
+- Root table: 1024 × 4-byte little-endian PTEs at physical
+  `%mmu & ~0xFFF`; the kernel puts it at `0x00030000` and sets
+  `%mmu = 0x00030001`.
+- Translation: read PTE at `root + VPN*4` from physical RAM; physical address
+  = `(pte[31:22] << 22) | offset`.
 - Virtual addresses with bits above bit 31 set fault.
 - PTE bits: `V`=0x1, `R`=0x2, `W`=0x4, `X`=0x8, `U`=0x10.
-- User accesses require `U`; kernel accesses ignore `U`. Missing permission or `V=0` raises cause `0x04` (page fault) with `tval = va`. An access outside RAM/device space raises cause `0x03`.
+- User accesses require `U`; kernel accesses ignore `U`. Missing permission or
+  `V=0` raises `instruction_access_exception` (TT 0x008) for fetch or
+  `data_access_exception` (TT 0x030) for data; misalignment raises TT 0x034.
+  An access outside RAM/device space raises TT 0x030/0x008.
+- On a translation, permission, or alignment fault the model writes the virtual
+  address to `%faddr` and the access kind to `%fstat` (bit 0 valid, bit 1 write,
+  bit 2 fetch); `JMPL`/`RETURN` target misalignment reports only the valid bit.
 
 The kernel installs four entries:
 
 | VPN | Virtual range | PTE | Mapping |
 | --- | --- | --- | --- |
-| 0 | `0x00000000`–`0x003FFFFF` | `0x0000000F` | Kernel page, RWX; contains code, TCBs, stacks, page table |
+| 0 | `0x00000000`–`0x003FFFFF` | `0x0000000F` | Kernel page, RWX; code, data, TCBs, trap table, stacks, root page table |
 | 1 | `0x00400000`–`0x007FFFFF` | `0x0040001F` | User page, RWX + U; `/sbin/init` and user stacks |
 | 2 | `0x00800000`–`0x00BFFFFF` | `0x00800007` | Initrd page, kernel RW; T2X1 executable |
 | 64 | `0x10000000`–`0x103FFFFF` | `0x10000007` | Thingmabob device page, kernel RW |
 
-The page table is 4 KiB. Because 4 MiB superpages cover the entire platform, a translation is one table read with no second-level walk. Physical RAM is 64 MiB in `t2emu`, but XNU-T2M maps only the four pages above.
+The root table is 4 KiB. Because 4 MiB superpages cover the entire platform,
+a translation is one table read with no second-level walk. Physical RAM is
+64 MiB in `t2emu`, but XNU-T2M maps only the four pages above.
 
-Faults raised while already in kernel mode (saved `sstatus.PPRIV = 1`) jump to the kernel panic path; user faults print a message, mark the thread a zombie, and schedule another thread or exit with code 1.
+Faults dispatched by the kernel's trap layer check `TSTATE.PSTATE.PRIV`
+(bit 10 of TSTATE): a fault taken in user mode prints a message, marks the
+thread zombie, and schedules another thread or exits 1; a fault taken in kernel
+mode prints the kernel panic message and writes finisher 1.
 
 ## 4. Traps and privilege (emulator + kernel)
 
-- Trap causes: `0` syscall, `1` breakpoint, `2` illegal instruction, `3` access fault, `4` page fault, `5` privilege violation, `0x10` timer interrupt, `0x11` reserved wakeup, `0x20+n` for `trap n` (n ≥ 2).
-- On a trap: `epc` is saved (`pc+4` for `trap` instructions, the current `pc` for interrupts/faults); `cause` and `tval` are updated; a user→kernel trap saves user `r30` in ASR `usp` and loads `r30` from ASR `ksp`; `sstatus.PIE` copies `IE`, `sstatus.PPRIV` copies old privilege, `IE` is cleared; privilege becomes kernel; `pc = tvec`; any LR/SC reservation is cleared.
-- `sret` restores `pc = epc`, privilege from `PPRIV`, `IE` from `PIE`, clears `PPRIV`/`PIE`, and restores user `r30` from `usp` when returning to user mode.
-- Timer interrupts are taken at instruction boundaries when `sstatus.IE = 1` and `mtime >= mtimecmp[strand]`. `wfi` wakes when the timer deadline is reached; with `IE = 1`, the interrupt traps before the next instruction.
+T2M uses the SPARC V9 trap model (`docs/isa.md` section 5 has the full TT
+table):
 
-See [xnu-t2m/README.md](../xnu-t2m/README.md) for the kernel's trapframe and scheduler conventions, and [isa.md](isa.md) for the precise instruction rules.
+- On a trap: `TSTATE ← CCR[39:32] : ASI[31:24] : PSTATE[19:8] : CWP[4:0]`,
+  `TPC ← PC`, `TNPC ← nPC`, `TT ← trap type`, `TL++`; `PSTATE.AG = 1`,
+  `PRIV = 1`, `IE = 0`, `AM = PEF = RED = 0`, `CLE ← old TLE`; `MM`, `TLE`,
+  `PID` unchanged; vector = `(TBA & ~0x7FFF) | (old_TL > 0 ? 0x4000 : 0) |
+  (TT << 5)`.
+- `DONE` sets `PC ← TNPC`, `nPC ← TNPC + 4` (skip); `RETRY` sets `PC ← TPC`,
+  `nPC ← TNPC` (re-execute). Both restore `PSTATE`/`CWP`/`ASI`/`CCR` from
+  `TSTATE` and decrement `TL`.
+- `SAVE`/`RESTORE` move `CWP` and update window counters; `SAVED`/`RESTORED`
+  update them from trap handlers. Spill trap types are 0x080..0x0BF and fill
+  types 0x0C0..0x0FF (other-window bit 0x20 and the selected `WSTATE` field in
+  bits 4:2); `SAVE` raises clean_window (TT 0x024 in this model) when
+  `CLEANWIN − CANRESTORE = 0`. Window traps adjust `CWP` as in V9 §6.4.2.4
+  (spill: `CWP + CANSAVE + 2`; fill: `CWP − 1`; clean_window: `CWP + 1`).
+  The kernel and RTL tests keep `CWP = 0`.
+- Implemented trap types: 0x008 instruction access, 0x010 illegal instruction,
+  0x011 privileged opcode, 0x020 fp_disabled, 0x024–0x027 clean_window (base
+  vector 0x024), 0x028 division by zero, 0x030 data access, 0x034 unaligned
+  address, 0x037 privileged action, 0x04A timer interrupt, 0x080..0x0FF window
+  spill/fill, and 0x100+n for `ta n`.
+- Timer interrupts: the emulator takes TT 0x04A for a strand before fetching
+  when `PSTATE.IE = 1`, `mtime >= mtimecmp[strand]` and `PIL < 10`. `wfi`
+  wakes when `mtime >= mtimecmp[strand]`; with `IE = 1` the timer trap is
+  taken before the next instruction. The kernel arms only `mtimecmp[0]` with
+  `mtime + 6000` and runs all user threads on strand 0.
+
+See [xnu-t2m/README.md](../xnu-t2m/README.md) for the kernel's trapframe/TCB
+conventions and scheduler, and [isa.md](isa.md) for precise instruction rules.
 
 ## 5. Emulator (`t2emu`)
 
 `emu/t2emu.cpp` is a single-file C++17 reference model.
 
-- **Memory:** 64 MiB RAM at `0x0`; 64 KiB decoded MMIO window at `0x10000000` (byte-granular register backing); finisher at `0x1000FF00`.
-- **Devices:** UART0 transmit, SYSINFO ID/revision, timer `mtime`/`mtimecmp[0..3]`, PMU DVFS request + modeled energy readback, GPIO LEDs/inputs, finisher. See [thingmabob.md](thingmabob.md).
-- **Execution:** 4 strands (or `--strands N` where supported by the machine; defaults to 4), round-robin. Each executed instruction advances `mtime` by 1 cycle; a `wfi`-blocked strand sleeps until its timer compare. When every strand is waiting, the emulator fast-forwards `mtime` to the earliest wake deadline and counts those cycles as idle.
-- **Inputs:** `--kernel FILE` loads a raw binary at `0x0` or a T2X1 image payload at its header load address (entry goes into `pc`/`epc`); `--init FILE` copies the initrd file bytes to `0x800000` (XNU-T2M expects a T2X1 header there); `--strands N` starts 1–4 hardware strands (default 4); `--max-cycles N` (default 20,000,000); `--quiet` suppresses UART echo.
-- **Outputs:** UART to stdout; `--stats` summary to stderr; `--stats-json FILE` for structured stats (including captured UART log); `--uart-file FILE`; `--trace` instruction trace. The process exit code equals the finisher value; emulator-side codes are 2 for bad arguments/files, 124 for the cycle limit and 3 for deadlock. A T2X1 initrd rejected by the kernel exits through the finisher with code 1.
-- **No hidden magic:** the emulator executes the same assembled instructions and trap/MMU rules described in the ISA document. The kernel is not special-cased.
+- **Memory:** 64 MiB RAM at `0x0`; 64 KiB decoded MMIO window at `0x10000000`
+  (byte-granular register backing); finisher at `0x1000FF00`.
+- **Devices:** UART0 transmit, SYSINFO ID/revision, timer `mtime` and
+  `mtimecmp[0..3]`, PMU DVFS request + modeled energy readback, GPIO
+  LEDs/inputs, finisher. See [thingmabob.md](thingmabob.md).
+- **Execution:** 4 strands by default (1–4 via `--strands`), round-robin. Each
+  executed step advances `mtime` by 1 cycle; a `wfi`-blocked strand sleeps
+  until its timer compare. When every strand is waiting, the emulator
+  fast-forwards `mtime` to the earliest wake deadline and counts those cycles
+  as idle. Instructions are fetched big-endian; data uses `PSTATE.CLE` (and
+  ASI bit 3 for explicit alternate space).
+- **Inputs:** `--kernel FILE` loads a raw binary at `0x0` or a T2X1 image
+  payload at its header load address (entry goes into `PC`/`nPC`);
+  `--init FILE` copies the initrd file bytes to `0x800000` (XNU-T2M expects a
+  T2X1 header there); `--strands N`; `--max-cycles N` (default 20,000,000);
+  `--quiet` suppresses UART echo.
+- **Outputs:** UART to stdout; `--stats` summary to stderr; `--stats-json FILE`
+  for structured stats (including the captured UART log and `"isa"` string);
+  `--uart-file FILE`; `--trace` instruction trace. The process exit code
+  equals the finisher value; emulator-side codes are 2 for bad arguments/files,
+  124 for the cycle limit and 3 for deadlock. A T2X1 initrd rejected by the
+  kernel exits through the finisher with code 1.
+- **No hidden magic:** the emulator executes the same assembled instructions
+  and trap/MMU rules described in the ISA document. The kernel is not
+  special-cased.
 
 ### Analytical energy model
 
-`t2emu` adds an energy estimate per retired instruction. It is an **illustrative analytical model**, not a measured or calibrated power model.
+`t2emu` adds an energy estimate per retired instruction. It is an
+**illustrative analytical model**, not a measured or calibrated power model.
 
 | Component | Value |
 | --- | --- |
@@ -129,7 +259,7 @@ See [xnu-t2m/README.md](../xnu-t2m/README.md) for the kernel's trapframe and sch
 | Static SoC power | 42 mW (active whenever simulated time passes) |
 | Base cost per retired instruction | 0.10 nJ |
 | Extra per ALU instruction | 0.08 nJ |
-| Extra per multiply | 0.30 nJ |
+| Extra per multiply/divide | 0.30 nJ |
 | Extra per load/store | 0.22 nJ |
 | Extra per SIMD instruction | 0.12 nJ |
 | Extra per CRC32C instruction | 0.28 nJ |
@@ -138,7 +268,10 @@ See [xnu-t2m/README.md](../xnu-t2m/README.md) for the kernel's trapframe and sch
 | Trap entry cost (per trap taken; the trapping instruction does not retire) | 0.30 nJ |
 | Dynamic cost per WFI idle cycle | 0.004 nJ |
 
-Branches and jumps pay only the base cost. ASR/system instructions, `fence`, `sret`, `wfi` and `hint` pay base + system surcharge; traps pay the separate trap term.
+Branches and jumps pay only the base cost. ASR/system instructions, `MEMBAR`,
+`wfi` and `hint` pay base + system surcharge; traps pay the separate trap term.
+Note that a syscall (`ta 0`) is a trap, so it pays the trap term rather than a
+system-instruction surcharge.
 
 Formulas:
 
@@ -148,49 +281,100 @@ total_energy   = dynamic_energy + 42 mW × (cycles / 1.4 GHz)
 avg_power      = total_energy / (cycles / 1.4 GHz)
 ```
 
-For the current XNU-T2M boot: 14,548 retired instructions, 24,831 model cycles, 4.02 µJ total (3.27 µJ dynamic), average ≈226.5 mW over 0.0177 ms of simulated time. The static term dominates this very short run. Treat all values as relative model outputs only.
+For the current XNU-T2M boot: 34,406 retired instructions, 47,629 model cycles
+(34,441 active, 13,188 idle), 8.07 µJ dynamic energy and 9.50 µJ total,
+average ≈279.3 mW over 0.0340 ms of simulated time. The static term
+(42 mW × 0.0340 ms ≈ 1.43 µJ) dominates this very short run. Treat all values
+as relative model outputs only.
 
 ## 6. Verification
 
-`make test` runs `tests/run_tests.sh`, which builds required artifacts and checks:
+`make test` runs `tests/run_tests.sh`, which builds required artifacts and
+checks:
 
-1. **ISA conformance** — `tests/isa_test.s` exits 0 after 50 checks covering base operations, branches, jumps, loads/stores, SIMD, CRC32C, LR/SC, ASR, hint behavior and read-only MMIO registers. (Exit code 0 = pass; a failing check reports its test number as the finisher code.)
-2. **T2X container** — the host test unpacks `build/init.t2x` and recomputes its CRC32C, size, load address, entry and version.
-3. **XNU-T2M boot** — runs the kernel with `--init build/init.t2x --stats --stats-json ...`, checks required UART lines (banner, SoC ID, Micro-MMU, initrd load, CRC/SIMD demo results, three clean thread exits, poweroff) and checks stats thresholds (retired > 5,000; traps ≥ 10; syscalls ≥ 10; timer IRQs ≥ 1; WFI count ≥ 1; idle cycles > 0; SIMD/CRC retired; perf/efficient hints; positive modeled energy).
-4. **4-strand test on emulator** — runs the same assembled program as the RTL test.
-5. **Vector microbenchmark** — checks that scalar and `vadd.b8` checksums match, and that `vadd.b8` uses less than one quarter of the scalar cycles.
-6. **RTL simulation** — compiles `rtl/kestrel_t2m_core.v` + `rtl/tb_kestrel.v` with Icarus Verilog and checks for `PASS` and all four done flags. If `iverilog`/`vvp` are not found, this case is skipped with a clear message and does not fail the suite.
+1. **ISA conformance** — `tests/isa_test.s` exits 0 after 115 numbered checks
+   covering the V9 base integer subset (ALU, shifts, multiply/divide, loads and
+   stores, branches and annul, `CALL`/`JMPL`, `CCR`), the T2M extensions
+   (all 9 SIMD ops, both CRC32C ops, `wfi`, `hint`), CAS/SWAP/LDSTUB atomics,
+   state/ASR access, window `SAVE`/`RESTORE` behavior, illegal/privileged/
+   divide-by-zero/unaligned/software traps with `DONE`/`RETRY`, a user-mode
+   phase entered via `RETRY` with privileged-opcode and `ta` traps, and
+   read-only MMIO behavior. (Exit code 0 = pass; a failing check reports its
+   test number as the finisher code.) Observed: exit 0, 1,771 cycles, 8 traps,
+   retired classes `simd=9`, `crc=2`.
+2. **T2X container** — the host test unpacks `build/init.t2x` (1,096 bytes)
+   and recomputes its CRC32C, size, load address, entry and version.
+3. **XNU-T2M boot** — runs the kernel with `--init build/init.t2x --stats
+   --stats-json ...`, checks required UART lines (banner, V9-base CPU line,
+   Micro-MMU, SoC ID, initrd load, CRC/SIMD demo results, three clean thread
+   exits, poweroff), checks the `"isa"` field starts with `"T2M ISA v2.0"`, and
+   checks stats thresholds (retired > 5,000; traps ≥ 10; syscalls ≥ 10; timer
+   IRQs ≥ 1; WFI count ≥ 1; idle cycles > 0; SIMD ≥ 1 and CRC ≥ 3 retired;
+   perf/efficient hints; positive modeled energy; strand 0 retired > 0).
+4. **4-strand test on emulator** — runs the same assembled program as the RTL
+   test (sums, `vadd.b8`, CRC32C, done flags, WFI parking); observed exit 0 in
+   2,631 cycles.
+5. **Vector microbenchmark** — checks that scalar and `vadd.b8` checksums match
+   (`0x80`) and that `vadd.b8` uses less than one quarter of the scalar cycles;
+   observed scalar 641 cycles vs `vadd.b8` 73 cycles (8.78×).
+6. **RTL simulation** — compiles `rtl/kestrel_t2m_core.v` + `rtl/tb_kestrel.v`
+   with Icarus Verilog and checks for `PASS` and all four done flags. If
+   `iverilog`/`vvp` are not found, this case is skipped with a clear message
+   and does not fail the suite.
 
-Observed run in this workspace (6 passed, 0 failed, 0 skipped):
+Observed run in this workspace with Icarus Verilog 12.0 (6 passed, 0 failed,
+0 skipped):
 
 ```text
-PASS  ISA v1.0 conformance (50 checks: base, SIMD, CRC32C, LR/SC, ASR, read-only MMIO)
-PASS  T2X executable container and CRC32C header (936 bytes)
+PASS  ISA v2.0 conformance (115 checks: SPARC V9 base, SIMD, CRC32C, CAS/SWAP/LDSTUB, ASR, windows, traps, user mode, MMIO)
+PASS  T2X executable container and CRC32C header (1096 bytes)
 PASS  XNU-T2M boot, 3 user threads, syscalls, timer preemption, WFI idle, clean poweroff
-PASS  4-strand sum + vadd.b8 + CRC32C test on the emulator
-      emulator cycles for 64 byte adds: scalar=577, vadd.b8=65 (8.88x)
+PASS  4-strand SPARC V9-base sum + vadd.b8 + CRC32C test on the emulator
+      emulator cycles for 64 byte adds: scalar=641, vadd.b8=73 (8.78x)
 PASS  mobile ISA microbenchmark (vadd.b8 checksum matches scalar; cycles reduced)
-PASS  Kestrel T2M RTL prototype in Icarus Verilog (4 strands, 3556 cycles)
+PASS  Kestrel T2M RTL prototype in Icarus Verilog (4 strands, 5262 cycles)
 ```
 
-The RTL script honors `IVERILOG`, `VVP` and `IVERILOG_ARGS` environment variables (or the same names as `make` variables) for nonstandard installs.
+The RTL script honors `IVERILOG`, `VVP` and `IVERILOG_ARGS` environment
+variables (or the same names as `make` variables) for nonstandard installs.
 
-**Coverage gaps:** the RTL test exercises four-strand sums, `vadd.b8`, CRC32C, done flags and WFI parking; RTL LR/SC and halfword/word store-lane paths are implemented but not exercised by that test. Emulator tests do not cover page faults, privilege violations, illegal instructions, kernel panic, or syscall error returns (`EBADF`/`EFAULT`/`ENOSYS`).
+**Coverage gaps:** the ISA conformance test covers illegal, privileged,
+divide-by-zero, unaligned and software traps plus a user-mode trap/`RETRY`
+phase, but not Micro-MMU page/permission faults, window spill/fill/clean_window
+trap entry, `SAVED`/`RESTORED`, kernel panic, or syscall error returns
+(`EBADF`/`EFAULT`/`ENOSYS`). The RTL test exercises four-strand sums,
+`vadd.b8`, CRC32C, done flags and WFI parking; RTL `CALL`/`JMPL`, signed and
+halfword loads/stores, `hint`, misaligned-access halt and unsupported-opcode
+halt paths are implemented but not exercised by that test. Emulator tests do
+not compare against a third-party SPARC V9 simulator.
 
 ## 7. Limits and next steps
 
 **Not built yet**
 
-- Caches and a real memory hierarchy; the model is flat memory with a one-level MMU.
-- Privilege, traps, interrupts and the Micro-MMU in RTL; the RTL prototype is bare-metal.
-- A physical 2P + 2E cluster, coherent interconnect, power/clock/thermal domains and P/E task placement. Hints are recorded, not enforced.
+- A complete SPARC V9 implementation: no FPU/VIS, no BPr/MOVr/MULScc/
+  TADDcc/TSUBcc, no V9 MMU/ASI context model, no RED/error state, simplified
+  memory ordering.
+- Privilege, traps, interrupts and the Micro-MMU in RTL; the RTL prototype is
+  bare-metal with a flat register window.
+- A physical 2P + 2E cluster, coherent interconnect, power/clock/thermal
+  domains and P/E task placement. Hints are recorded, not enforced.
+- Caches and a real memory hierarchy; the model is flat memory with a
+  one-level Micro-MMU.
 - Floating-point and wider crypto beyond CRC32C.
-- Synthesis, timing closure, area/power characterization or any silicon measurement.
+- Synthesis, timing closure, area/power characterization or any silicon
+  measurement.
 
 **Natural next steps**
 
-1. Add privilege, trap entry/return and an MMU to RTL, then boot a minimal kernel image in simulation.
-2. Add a shared cluster bus and instantiate multiple cores with per-core `NUM_STRANDS` (2 or 4) so the 2P + 2E specification is exercised in simulation.
-3. Model instruction/data caches and a small branch predictor so cache-stall hiding by strands can be studied.
-4. Replace the illustrative energy table with data from synthesis and gate-level or RTL power estimation.
-5. Broaden XNU-T2M with per-thread address spaces, IPC and SMP scheduling across hardware strands.
+1. Add privilege, trap entry/return, register-window rotation and an MMU to
+   RTL, then boot a minimal kernel image in simulation.
+2. Add a shared cluster bus and instantiate multiple cores with per-core
+   `NUM_STRANDS` (2 or 4) so the 2P + 2E specification is exercised in
+   simulation.
+3. Model instruction/data caches and a small branch predictor so cache-stall
+   hiding by strands can be studied.
+4. Replace the illustrative energy table with data from synthesis and
+   gate-level or RTL power estimation.
+5. Broaden XNU-T2M with per-thread address spaces, IPC and SMP scheduling
+   across hardware strands.

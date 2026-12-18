@@ -29,10 +29,10 @@ fi
 
 # 1. ISA conformance on the emulator.
 if "$EMU" --kernel build/isa_test.bin > build/isa_test.out 2> build/isa_test.err; then
-    pass_case "ISA v1.0 conformance (50 checks: base, SIMD, CRC32C, LR/SC, ASR, read-only MMIO)"
+    pass_case "ISA v2.0 conformance (115 checks: SPARC V9 base, SIMD, CRC32C, CAS/SWAP/LDSTUB, ASR, windows, traps, user mode, MMIO)"
 else
     rc=$?
-    fail_case "ISA v1.0 conformance" "emulator exit code $rc (failing test number = low byte); see build/isa_test.err"
+    fail_case "ISA v2.0 conformance" "emulator exit code $rc (failing test number = low byte); see build/isa_test.err"
 fi
 
 # 2. T2X container integrity (header, size, entry, CRC32C).
@@ -71,7 +71,7 @@ uart = open("build/os_uart.log", encoding="utf-8", errors="replace").read()
 stats = json.load(open("build/os_stats.json", encoding="utf-8"))
 required = [
     "XNU-T2M 1.0 (Thingmabob) #1",
-    "[boot] Kestrel T2M P-core: 4 strands",
+    "[boot] Kestrel T2M P-core: 4 strands, 64-bit SPARC V9 base + T2M mobile ISA v2.0",
     "[boot] Micro-MMU online",
     "[iokit] Thingmabob SoC 0x54484d42 rev 0x00010000",
     "[bsd] init: copied /sbin/init (T2X1) from initrd",
@@ -86,6 +86,7 @@ required = [
 missing = [line for line in required if line not in uart]
 assert rc == 0, f"emulator exit code {rc}"
 assert not missing, f"missing UART lines: {missing}"
+assert stats.get("isa", "").startswith("T2M ISA v2.0"), stats.get("isa")
 assert stats["exit_code"] == 0 and stats["stop_reason"] == "finisher", stats
 assert stats["retired"] > 5000, stats["retired"]
 assert stats["traps"] >= 10 and stats["syscalls"] >= 10, (stats["traps"], stats["syscalls"])
@@ -105,7 +106,7 @@ fi
 
 # 4. Four-strand test program on the emulator (same image as the RTL test).
 if "$EMU" --kernel build/rtl_test.bin > /dev/null 2> build/rtl_emu.err; then
-    pass_case "4-strand sum + vadd.b8 + CRC32C test on the emulator"
+    pass_case "4-strand SPARC V9-base sum + vadd.b8 + CRC32C test on the emulator"
 else
     fail_case "4-strand test on the emulator" "exit code $?; see build/rtl_emu.err"
 fi

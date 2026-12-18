@@ -1,41 +1,52 @@
-# Thingmabob UART0 driver (polled transmit).
-# These helpers only use t-registers and a0, so callers can keep state in s-registers.
+# Thingmabob UART0 driver (polled transmit).  Kernel calls these with %sp on a
+# kernel stack; helpers use only %o registers and %g0 (never %g1..%g7, which
+# hold the interrupted thread's globals while PSTATE.AG=0).
 
-# uart_putc: a0 = character (low 8 bits).
+# uart_putc: %o0 = character (low 8 bits).
 uart_putc:
-    li t1, UART0_BASE
-    sb a0, 0(t1)
-    ret
+    set UART0_BASE, %o1
+    stb %o0, [%o1]
+    retl
+    nop
 
-# uart_puts: a0 = NUL-terminated string.
+# uart_puts: %o0 = NUL-terminated string.
 uart_puts:
-    li t1, UART0_BASE
+    set UART0_BASE, %o1
 puts_loop:
-    lbu t2, 0(a0)
-    beqz t2, puts_done
-    sb t2, 0(t1)
-    addi a0, a0, 1
-    j puts_loop
+    ldub [%o0], %o2
+    tst %o2
+    be puts_done
+    nop
+    stb %o2, [%o1]
+    inc %o0
+    ba puts_loop
+    nop
 puts_done:
-    ret
+    retl
+    nop
 
-# uart_puthex32: a0 = value; prints eight lowercase hex digits (no prefix).
+# uart_puthex32: %o0 = value; prints eight lowercase hex digits (no prefix).
 uart_puthex32:
-    li t1, UART0_BASE
-    mov t0, a0
-    li t2, 8
+    set UART0_BASE, %o1
+    mov %o0, %o5
+    mov 8, %o2
 hex_loop:
-    srli t3, t0, 28
-    andi t3, t3, 15
-    li t4, 10
-    bltu t3, t4, hex_dec
-    addi t3, t3, 0x57            # 'a' - 10
-    j hex_emit
+    srl %o5, 28, %o3
+    and %o3, 15, %o3
+    cmp %o3, 10
+    blu hex_dec
+    nop
+    add %o3, 0x57, %o3           # 'a' - 10
+    ba hex_emit
+    nop
 hex_dec:
-    addi t3, t3, 0x30            # '0'
+    add %o3, 0x30, %o3           # '0'
 hex_emit:
-    sb t3, 0(t1)
-    slli t0, t0, 4
-    addi t2, t2, -1
-    bnez t2, hex_loop
-    ret
+    stb %o3, [%o1]
+    sll %o5, 4, %o5
+    dec %o2
+    tst %o2
+    bnz hex_loop
+    nop
+    retl
+    nop

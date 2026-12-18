@@ -1,159 +1,197 @@
 # T2M mobile ISA microbenchmark: 64-byte packed byte addition.
-# Compares a scalar byte loop with vadd.b8 using the cycle counter (ASR cycle).
+# T2M ISA v2.0 (SPARC V9 base + IMPDEP1 mobile extensions).
+# Compares a scalar byte loop with vadd.b8 using the %tick counter.
 # Runs bare-metal on strand 0 of the emulator; other strands park in WFI.
 # Finisher exit code: 0 if both checksums match, 1 otherwise.
 
-.equ UART0, 0x10000000
+.equ UART0,  0x10000000
 .equ FINISH, 0x1000FF00
 
 .org 0
 _start:
-    rdasr t0, threadid
-    beqz t0, bench_main
+    wrpr %g0, 0x304, %pstate       # PRIV | TLE | CLE
+    rd %tid, %g1
+    cmp %g1, 0
+    be bench_main
+    nop
 park:
     wfi
-    j park
+    ba park
+    nop
 
 bench_main:
-    li sp, 0x00008000
+    set 0x8000, %sp
 
     # Fill A[i] = i+1 and B[i] = i+65 for i = 0..63 at 0x5000 and 0x5040.
-    li t0, 0x5000
-    li t1, 0x5040
-    li t2, 0
-    li t3, 64
-    li t4, 1
-    li t5, 65
+    set 0x5000, %l0
+    set 0x5040, %l1
+    mov 0, %l2
+    mov 64, %l3
+    mov 1, %l4
+    mov 65, %l5
 fill_loop:
-    add t6, t4, t2
-    sb t6, 0(t0)
-    add t6, t5, t2
-    sb t6, 0(t1)
-    addi t0, t0, 1
-    addi t1, t1, 1
-    addi t2, t2, 1
-    bltu t2, t3, fill_loop
+    add %l4, %l2, %o0
+    stb %o0, [%l0]
+    add %l5, %l2, %o0
+    stb %o0, [%l1]
+    inc %l0
+    inc %l1
+    inc %l2
+    cmp %l2, %l3
+    bl fill_loop
+    nop
 
     # ---------------- scalar: 64 byte adds ----------------
-    li s0, 0                     # scalar checksum
-    li s1, 0x5000
-    li s2, 0x5040
-    li s3, 64
-    rdcycle s4                   # start scalar timing
+    mov 0, %l3                     # scalar checksum
+    set 0x5000, %l0
+    set 0x5040, %l1
+    mov 64, %l2
+    rd %tick, %l6                  # start scalar timing
 scalar_loop:
-    lbu t0, 0(s1)
-    lbu t1, 0(s2)
-    add t0, t0, t1
-    andi t0, t0, 255
-    xor s0, s0, t0
-    addi s1, s1, 1
-    addi s2, s2, 1
-    addi s3, s3, -1
-    bnez s3, scalar_loop
-    rdcycle s5
-    sub s5, s5, s4               # scalar loop cycles
+    ldub [%l0], %o0
+    ldub [%l1], %o1
+    add %o0, %o1, %o0
+    and %o0, 255, %o0
+    xor %l3, %o0, %l3
+    inc %l1
+    dec %l2
+    cmp %l2, 0
+    bne scalar_loop
+    inc %l0                        # delay slot
+    rd %tick, %o2
+    sub %o2, %l6, %l6              # l6 = scalar loop cycles
 
     # ---------------- packed: 8 x vadd.b8 = 64 byte adds ----------------
-    li s6, 0                     # vector checksum
-    li s1, 0x5000
-    li s2, 0x5040
-    li s3, 8
-    rdcycle s7                   # start vector timing
+    mov 0, %l5                     # vector checksum
+    set 0x5000, %l0
+    set 0x5040, %l1
+    mov 8, %l2
+    rd %tick, %o3                  # start vector timing
 vector_loop:
-    ld t0, 0(s1)
-    ld t1, 0(s2)
-    vadd.b8 t0, t0, t1
-    xor s6, s6, t0
-    addi s1, s1, 8
-    addi s2, s2, 8
-    addi s3, s3, -1
-    bnez s3, vector_loop
-    rdcycle s8
-    sub s8, s8, s7               # vector loop cycles
+    ldx [%l0], %o0
+    ldx [%l1], %o1
+    vadd.b8 %o0, %o1, %o0
+    xor %l5, %o0, %l5
+    add %l1, 8, %l1
+    dec %l2
+    cmp %l2, 0
+    bne vector_loop
+    add %l0, 8, %l0                # delay slot
+    rd %tick, %o4
+    sub %o4, %o3, %l7              # l7 = vector loop cycles
 
     # Fold the 8 lane checksums into one byte (same reduction as the scalar loop).
-    srli t0, s6, 32
-    xor s6, s6, t0
-    srli t0, s6, 16
-    xor s6, s6, t0
-    srli t0, s6, 8
-    xor s6, s6, t0
-    andi s6, s6, 255
+    srlx %l5, 32, %o0
+    xor %l5, %o0, %l5
+    srlx %l5, 16, %o0
+    xor %l5, %o0, %l5
+    srlx %l5, 8, %o0
+    xor %l5, %o0, %l5
+    and %l5, 255, %l5
 
     # ---------------- report ----------------
-    li a0, str_title
+    set str_title, %o0
     call uart_puts
-    li a0, str_scalar
+    nop
+    set str_scalar, %o0
     call uart_puts
-    mov a0, s5
+    nop
+    mov %l6, %o0
     call uart_puthex32
-    li a0, str_checksum
+    nop
+    set str_checksum, %o0
     call uart_puts
-    mov a0, s0
+    nop
+    mov %l3, %o0
     call uart_puthex32
-    li a0, str_nl
+    nop
+    set str_nl, %o0
     call uart_puts
+    nop
 
-    li a0, str_vector
+    set str_vector, %o0
     call uart_puts
-    mov a0, s8
+    nop
+    mov %l7, %o0
     call uart_puthex32
-    li a0, str_checksum
+    nop
+    set str_checksum, %o0
     call uart_puts
-    mov a0, s6
+    nop
+    mov %l5, %o0
     call uart_puthex32
-    li a0, str_nl
+    nop
+    set str_nl, %o0
     call uart_puts
+    nop
 
-    li a0, str_match
+    set str_match, %o0
     call uart_puts
-    beq s0, s6, checksums_ok
-    li a0, str_no
+    nop
+    cmp %l3, %l5
+    be checksums_ok
+    nop
+    set str_no, %o0
     call uart_puts
-    li t0, FINISH
-    li t1, 1
-    sw t1, 0(t0)
-    j bench_halt
+    nop
+    set FINISH, %o0
+    mov 1, %o1
+    stw %o1, [%o0]
+    ba bench_halt
+    nop
 checksums_ok:
-    li a0, str_yes
+    set str_yes, %o0
     call uart_puts
-    li t0, FINISH
-    sw zero, 0(t0)
+    nop
+    set FINISH, %o0
+    stw %g0, [%o0]
 bench_halt:
     wfi
-    j bench_halt
+    ba bench_halt
+    nop
 
 # ---------------- minimal UART helpers (bare-metal) ----------------
+# %o0 = NUL-terminated string
 uart_puts:
-    li t1, UART0
+    set UART0, %o1
 up_loop:
-    lbu t2, 0(a0)
-    beqz t2, up_done
-    sb t2, 0(t1)
-    addi a0, a0, 1
-    j up_loop
+    ldub [%o0], %o2
+    cmp %o2, 0
+    be up_done
+    nop
+    stb %o2, [%o1]
+    inc %o0
+    ba up_loop
+    nop
 up_done:
-    ret
+    retl
+    nop
 
+# %o0 = value; prints 8 lowercase hex digits
 uart_puthex32:
-    li t1, UART0
-    mov t0, a0
-    li t2, 8
+    set UART0, %o1
+    mov %o0, %o2
+    mov 8, %o3
 uh_loop:
-    srli t3, t0, 28
-    andi t3, t3, 15
-    li t4, 10
-    bltu t3, t4, uh_dec
-    addi t3, t3, 0x57
-    j uh_emit
+    srl %o2, 28, %o4
+    and %o4, 15, %o4
+    cmp %o4, 10
+    bl uh_dec
+    nop
+    add %o4, 0x57, %o4
+    ba uh_emit
+    nop
 uh_dec:
-    addi t3, t3, 0x30
+    add %o4, 0x30, %o4
 uh_emit:
-    sb t3, 0(t1)
-    slli t0, t0, 4
-    addi t2, t2, -1
-    bnez t2, uh_loop
-    ret
+    stb %o4, [%o1]
+    sll %o2, 4, %o2
+    dec %o3
+    cmp %o3, 0
+    bne uh_loop
+    nop
+    retl
+    nop
 
 str_title:
     .asciz "T2M mobile ISA microbench: 64-byte packed add (strand 0, bare metal)\n"

@@ -1,7 +1,7 @@
 # XNU-T2M top-level kernel image for Kestrel T2M / Thingmabob.
-# This is a compact, clean-room kernel that follows XNU's layer split:
-#   arch/t2m/boot.s                 architectural reset and memory setup
-#   osfmk/t2m/trap.s, sched.s       Mach traps, threads, round-robin scheduler
+# A compact, clean-room kernel that follows XNU's layer split:
+#   arch/t2m/boot.s                 architectural reset, trap table, MMU setup
+#   osfmk/t2m/trap.s, sched.s       trap entry/return, threads, round-robin scheduler
 #   bsd/kern/bsd_init.s, syscall.s  BSD init and system call table
 #   iokit/Drivers/                  UART and timer drivers
 #   pexpert/thingmabob/             Platform Expert and device probe

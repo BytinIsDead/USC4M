@@ -1,37 +1,59 @@
-# XNU-T2M Mach scheduler: round-robin across runnable TCBs on the hardware strand.
-# schedule_from_trap saves the current frame pointer (sp) into the current TCB,
-# chooses the next runnable TCB, switches sp to its frame, and jumps to trap_restore.
+# XNU-T2M Mach scheduler: round-robin across runnable TCBs.
+# All user state is already saved in the current thread's TCB by trap entry,
+# so scheduling only selects the next runnable TCB, stores its pointer in
+# ASR %tcb, and jumps to trap_return.
+
+# any_runnable: returns %o0 = 1 if any TCB is RUNNABLE, else 0.
+any_runnable:
+    set tcb_table, %o1
+    mov NUM_TASKS, %o2
+ar_loop:
+    ldx [%o1 + TCB_STATE], %o3
+    cmp %o3, TCB_RUNNABLE
+    be ar_yes
+    nop
+    add %o1, TCB_SIZE, %o1
+    dec %o2
+    tst %o2
+    bnz ar_loop
+    nop
+    mov 0, %o0
+    retl
+    nop
+ar_yes:
+    mov 1, %o0
+    retl
+    nop
 
 schedule_from_trap:
-    # Save current thread's trapframe pointer.
-    li t0, cur_slot
-    ld t1, 0(t0)                 # candidate index starts at current slot
-    li t2, TCB_SIZE
-    mul t3, t1, t2
-    li t4, tcb_table
-    add t4, t4, t3
-    sd sp, [t4 + TCB_KSP]
-
-    li t2, thread_count
-    ld t2, 0(t2)                 # task count
-    li t5, 0                     # candidates checked
+    set cur_slot, %o0
+    ldx [%o0], %o1                # candidate index starts at current slot
+    set thread_count, %o0
+    ldx [%o0], %o2                # task count
+    mov 0, %l0                    # candidates checked
 sched_loop:
-    addi t1, t1, 1
-    bltu t1, t2, sched_nowrap
-    li t1, 0
+    inc %o1
+    cmp %o1, %o2
+    blu sched_nowrap
+    nop
+    mov 0, %o1
 sched_nowrap:
-    li t3, TCB_SIZE
-    mul t3, t1, t3
-    li t4, tcb_table
-    add t4, t4, t3
-    ld t6, [t4 + TCB_STATE]
-    li t3, TCB_RUNNABLE
-    beq t6, t3, sched_found
-    addi t5, t5, 1
-    bltu t5, t2, sched_loop
-    j kernel_panic_fault
+    mulx %o1, TCB_SIZE, %o3
+    set tcb_table, %o4
+    add %o4, %o3, %o4
+    ldx [%o4 + TCB_STATE], %o5
+    cmp %o5, TCB_RUNNABLE
+    be sched_found
+    nop
+    inc %l0
+    cmp %l0, %o2
+    blu sched_loop
+    nop
+    ba kernel_panic_fault
+    nop
 sched_found:
-    li t0, cur_slot
-    sd t1, 0(t0)
-    ld sp, [t4 + TCB_KSP]
-    j trap_restore
+    set cur_slot, %o0
+    stx %o1, [%o0]
+    wr %o4, %g0, %tcb             # ASR %tcb = next thread's TCB
+    ba trap_return
+    nop

@@ -3,7 +3,7 @@
 str_banner:
     .asciz "XNU-T2M 1.0 (Thingmabob) #1\n"
 str_boot_cpu:
-    .asciz "[boot] Kestrel T2M P-core: 4 strands, 64-bit T2M ISA v1.0\n"
+    .asciz "[boot] Kestrel T2M P-core: 4 strands, 64-bit SPARC V9 base + T2M mobile ISA v2.0\n"
 str_boot_mmu:
     .asciz "[boot] Micro-MMU online: 4 MiB pages, user/kernel isolation\n"
 str_soc_id:
@@ -29,6 +29,7 @@ str_kernel_panic:
 str_user_fault:
     .asciz "[xnu] user task fault; terminating task\n"
 
+.org 0x12000
 .align 8
 tcb_table:
     .space NUM_TASKS * TCB_SIZE
