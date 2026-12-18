@@ -16,6 +16,7 @@
 | Kernel | **XNU-T2M 1.0** | Clean-room XNU-shaped kernel: Mach trap/scheduler, BSD syscalls, IOKit drivers, Platform Expert; boots a 1,096-byte T2X1 `/sbin/init` with 3 threads |
 | Emulator | **t2emu** | Full-system reference model with SPARC V9 register windows, privilege, traps, Micro-MMU, timer IRQs, WFI fast-forward, MMIO, statistics and analytical energy model |
 | RTL | **Kestrel T2M core** | Bare-metal 4-strand prototype: big-endian fetch, `PC`/`nPC` delay slots, flat 32-register window (`CWP = 0`), ALU/shifts/`MULX`, loads/stores, `Bicc`/`CALL`/`JMPL`, `RD`/`WR`/`RDPR`/`WRPR` subset, 9 SIMD ops + CRC32C, WFI and `hint`; simulated in Icarus Verilog |
+| Die | **Thingmabob THMB-1000 die file** | Illustrative 12 × 12 mm GDSII architectural floorplan of the target 2P + 2E spec (14 blocks, 64 MiB RAM, 72 pads), plus SVG preview and JSON manifest; generated from the spec, not synthesized or routed |
 | Tools | **t2asm** | Python two-pass SPARC V9-style assembler (raw, T2X1, `--hex`, `--hexbytes`) |
 
 ## Verified results
@@ -31,6 +32,7 @@ These are the results observed in this workspace. They are simulated or modeled 
 | RTL 4-strand test (`tests/rtl_test.s`) | **PASS at cycle 5262**; sums `13ba, 19a5a, 320fa, 4a79a`; `vadd.b8` = `0908070605040302` on all strands; done flags `1 1 1 1`; CRC32C passes | Icarus Verilog 12.0 |
 | 4-strand test on emulator | exit 0, 2,631 cycles, `vadd.b8` retired 4 times, CRC 3 times | t2emu |
 | Full test runner (`make test`) | **6 passed, 0 failed, 0 skipped** when Icarus Verilog is available; RTL case is skipped cleanly otherwise | t2emu + Icarus |
+| Die file check (`tests/die_check.py`) | **PASS**; valid GDSII stream v600: 9 structures, 14 blocks, 81 subblocks, 72 pads, 32 SRAM banks, 16,804 SREFs; SVG preview and manifest match; SVG rendered in a browser with no text overlap or overflow | independent GDSII parser + browser preview |
 
 The XNU-T2M boot output reports CRC32C("123456789") = `0x00000000e3069283` and `vadd.b8` = `0x0908070605040302`; both match the expected values.
 
@@ -50,6 +52,8 @@ make run-os      # boots XNU-T2M and prints UART log + statistics
 make isa-test    # 115-check ISA conformance test
 make bench       # scalar vs vadd.b8 microbenchmark
 make rtl-test    # compile and simulate the RTL core with Icarus Verilog
+make die         # regenerate the illustrative GDSII die file, SVG preview and manifest
+make die-check   # validate existing die files (no regeneration)
 make clean       # remove build/
 ```
 
@@ -80,6 +84,7 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 - **SoC:** Thingmabob adds flat RAM, a 4 MiB-superpage Micro-MMU and six MMIO devices. The 2P + 2E cluster is specified; the RTL and boot demo exercise one 4-strand P-core. See [docs/thingmabob.md](docs/thingmabob.md).
 - **Kernel:** XNU-T2M boots from reset, builds a 32 KiB V9 trap table and a root page table, enables the Micro-MMU, probes Thingmabob through Platform Expert, loads the T2X1 initrd, creates three Mach threads (each with a 0x140-byte TCB), enters user mode with `RETRY`, takes syscalls on `ta 0` (TT 0x100) and timer preemption on TT 0x04A every 6000 cycles, and powers off after all threads exit. See [xnu-t2m/README.md](xnu-t2m/README.md).
 - **Emulator:** `t2emu` is the reference model for everything the RTL does not implement (register windows in use, privilege, traps, timer IRQs, CAS/SWAP/LDSTUB, Micro-MMU). It also emits statistics and the analytical energy model.
+- **Die:** [die/thingmabob.gds](die/thingmabob.gds) is an illustrative 12 mm × 12 mm GDSII floorplan of the target THMB-1000 specification: 2 P-cores + 2 E-cores, four 16 MiB RAM slices, cluster fabric, Micro-MMU, peripherals, memory controller, I/O & test, and a 72-pad ring. [die/thingmabob.svg](die/thingmabob.svg) is the preview; [die/README.md](die/README.md) has the block table, layer map and limits. It is an architectural drawing, not placed-and-routed or tapeout data.
 
 ## Repository layout
 
@@ -88,6 +93,11 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 ├── Makefile                 build + test targets
 ├── README.md
 ├── bench/vector_bench.s     64-byte scalar vs packed vadd.b8 microbenchmark
+├── die/
+│   ├── README.md            die floorplan guide, layer map, block table and limits
+│   ├── thingmabob.gds       illustrative GDSII die floorplan (THMB-1000)
+│   ├── thingmabob.svg       visual die preview
+│   └── thingmabob.die.json  machine-readable floorplan manifest and pad map
 ├── docs/
 │   ├── architecture.md      CPU/emulator design, cycle and energy models, limits
 │   ├── isa.md               T2M ISA v2.0 reference (SPARC V9 base + T2M extensions)
@@ -97,10 +107,13 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 │   ├── kestrel_t2m_core.v   bare-metal 4-strand RTL prototype (SPARC V9 subset)
 │   └── tb_kestrel.v         64 KiB testbench + finisher
 ├── tests/
+│   ├── die_check.py         independent GDSII/SVG/manifest checker
 │   ├── isa_test.s           115-check ISA conformance suite
 │   ├── rtl_test.s           4-strand CMT + SIMD + CRC32C test
 │   ├── run_tests.sh         end-to-end runner used by `make test`
-├── tools/t2asm.py           two-pass SPARC V9-style T2M assembler (raw, T2X1, hex)
+├── tools/
+│   ├── gen_die.py           deterministic GDSII/SVG die generator (stdlib only)
+│   └── t2asm.py             two-pass SPARC V9-style T2M assembler (raw, T2X1, hex)
 ├── user/init.s              T2X1 /sbin/init with three thread roles
 └── xnu-t2m/                 clean-room XNU-shaped kernel
     ├── include/kernel.inc
@@ -122,11 +135,13 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 - **Energy and cycle results are modeled.** `t2emu` uses a per-instruction cost table, 42 mW static power and a 1.4 GHz clock assumption. The constants are illustrative and not calibrated against any silicon. The vector benchmark is an emulator microbenchmark.
 - **Kernel gaps.** No Mach IPC, VM objects, VFS, networking, dynamic kext loading or SMP scheduler; one shared 4 MiB user page; the T2X1 CRC32C header field is checked by the host test, not yet by the kernel; no full V9 window spill/fill handlers.
 - **Test coverage gaps.** The emulator ISA test covers 115 checks including all 9 SIMD ops and both CRC32C ops, traps (illegal, privileged opcode, divide-by-zero, unaligned, `ta` traps), user mode, CAS/SWAP/LDSTUB, ASRs, windows `SAVE`/`RESTORE` and MMIO. It does not cover Micro-MMU page/permission faults, window spill/fill/clean_window trap entry, `SAVED`/`RESTORED`, kernel panic, or syscall error returns (`EBADF`/`EFAULT`/`ENOSYS`). The RTL test exercises four-strand sums, `vadd.b8`, CRC32C, done flags and WFI parking; RTL `CALL`/`JMPL`, signed/halfword loads and stores, `hint`, branch-annul/`BN` and 32-bit ICC edge cases and unsupported-opcode halts are implemented but not covered by that test.
-- **No hardware measurements.** Nothing here was synthesized, placed, routed or taped out. Speed and power claims are limited to the simulator and analytical model.
+- **No hardware measurements.** No RTL was synthesized, placed, routed or taped out. Speed and power claims are limited to the simulator and analytical model.
+- **Die file is illustrative, not layout signoff.** `die/thingmabob.gds` is generated from the THMB-1000 target specification by `tools/gen_die.py`. It is not synthesized from the RTL, not placed or routed, not DRC/LVS checked, has no foundry process or layer mapping, and is not tapeout-ready. It depicts the 2P + 2E target spec, not the single 4-strand RTL prototype.
 
 ## Documentation
 
 - [T2M ISA v2.0 reference](docs/isa.md)
 - [Architecture, cycle model, energy model and verification](docs/architecture.md)
 - [Thingmabob SoC and device map](docs/thingmabob.md)
+- [Thingmabob die file guide and layer map](die/README.md)
 - [XNU-T2M kernel guide](xnu-t2m/README.md)

@@ -11,7 +11,7 @@ KERNEL_SRC := $(shell find xnu-t2m -type f \( -name '*.s' -o -name '*.inc' \) | 
 EMU_SRC := emu/t2emu.cpp
 ASM := tools/t2asm.py
 
-.PHONY: all emu kernel init run-os isa-test rtl-emu-test bench test rtl-test clean help
+.PHONY: all emu kernel init run-os isa-test rtl-emu-test bench test rtl-test die die-check clean help
 
 all: emu kernel init
 
@@ -26,6 +26,8 @@ help:
 	@echo "  make bench        run bench/vector_bench.s on the emulator"
 	@echo "  make rtl-test     simulate the RTL core with Icarus Verilog"
 	@echo "  make test         run all emulator tests (+ RTL test if iverilog is on PATH)"
+	@echo "  make die          generate the illustrative GDSII die file, SVG and manifest"
+	@echo "  make die-check    validate the die file, SVG and manifest"
 	@echo "  make clean        remove build/"
 
 $(BUILD):
@@ -77,6 +79,12 @@ rtl-test: $(BUILD)/rtl_test.hex
 
 test: emu kernel init $(BUILD)/isa_test.bin $(BUILD)/rtl_test.bin $(BUILD)/vector_bench.bin
 	IVERILOG="$(IVERILOG)" VVP="$(VVP)" IVERILOG_ARGS="$(IVERILOG_ARGS)" bash tests/run_tests.sh
+
+die:
+	$(PYTHON) tools/gen_die.py --out-dir die
+
+die-check:
+	$(PYTHON) tests/die_check.py die
 
 clean:
 	rm -rf $(BUILD)

@@ -208,10 +208,29 @@ cycles, traps, timer IRQs, syscalls, WFI count, instruction classes, hints,
 modeled energy, per-strand retired instruction counts, LEDs, DVFS request and
 the UART log (`--stats-json`).
 
-## 6. Limits
+## 6. Die floorplan (illustrative)
 
-- Only one 4-strand P-core is instantiated. The 2P + 2E cluster diagram is the
-  target specification.
+The target THMB-1000 floorplan is in [`die/thingmabob.gds`](../die/thingmabob.gds),
+with a vector preview in [`die/thingmabob.svg`](../die/thingmabob.svg) and a
+manifest in [`die/thingmabob.die.json`](../die/thingmabob.die.json). It is a
+12.0 × 12.0 mm die with 14 blocks in a 10.6 × 10.6 mm block field: two P-cores,
+two E-cores, clock/reset/PMU, cluster fabric, Micro-MMU, peripherals, memory
+controller, I/O & test and four 16 MiB RAM slices (32 × 2 MiB banks). A 72-pad
+ring (600 µm pitch) surrounds the core, with 42 power/ground pads and 30
+signal/test pads. The GDSII stream is generated from the specification by
+[`tools/gen_die.py`](../tools/gen_die.py) and checked by
+[`tests/die_check.py`](../tests/die_check.py); see
+[`die/README.md`](../die/README.md) for the block table, layer map and limits.
+
+The die file is illustrative: it is not synthesized from RTL, placed, routed,
+DRC/LVS checked or tapeout-ready. It depicts the 2P + 2E target cluster rather
+than the single 4-strand RTL prototype. Build and check it with `make die` and
+`make die-check`.
+
+## 7. Limits
+
+- Only one 4-strand P-core is instantiated. The 2P + 2E cluster diagram and the
+  die file in `die/` show the target specification, not the working prototype.
 - No cache hierarchy, coherent fabric or memory controller is modeled.
 - `DVFS_REQ` and `hint` are recorded/read back but do not alter clock
   frequency or route to separate cores.

@@ -338,6 +338,18 @@ PASS  Kestrel T2M RTL prototype in Icarus Verilog (4 strands, 5262 cycles)
 The RTL script honors `IVERILOG`, `VVP` and `IVERILOG_ARGS` environment
 variables (or the same names as `make` variables) for nonstandard installs.
 
+Separate from `make test`, `make die-check` validates the existing illustrative
+die artifacts in `die/` (`thingmabob.gds`, `thingmabob.svg` and
+`thingmabob.die.json`) with the independent GDSII/SVG/manifest parser in
+`tests/die_check.py`; it does not regenerate them (`make die` rebuilds them).
+Observed: valid GDSII v600 stream with 9 structures, 71,827 records, 14 blocks,
+81 subblocks, 72 pads, 32 SRAM banks and 16,804 SREFs; all block/subblock
+frames, leaf origins, 16,676 tile origins, 30 layer-25 rectangles and 25 port
+markers match the manifest; SVG and manifest match. A corrupt GDS, a moved
+SRAM-bank SREF and swapped signal/power pad leaves were rejected in mutation
+tests. The SVG preview was also rendered in a browser with no text overlap or
+overflow. See [die/README.md](../die/README.md).
+
 **Coverage gaps:** the ISA conformance test covers illegal, privileged,
 divide-by-zero, unaligned and software traps plus a user-mode trap/`RETRY`
 phase, but not Micro-MMU page/permission faults, window spill/fill/clean_window
@@ -364,6 +376,9 @@ not compare against a third-party SPARC V9 simulator.
 - Floating-point and wider crypto beyond CRC32C.
 - Synthesis, timing closure, area/power characterization or any silicon
   measurement.
+- A physical implementation of the design. The GDSII file in `die/` is an
+  illustrative architectural floorplan generated from the specification; it is
+  not synthesized from this RTL, placed, routed or DRC/LVS checked.
 
 **Natural next steps**
 
