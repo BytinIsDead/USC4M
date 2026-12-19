@@ -44,6 +44,7 @@ Requirements:
 
 - `g++` with C++17 and `make` (emulator)
 - Python 3 (assembler and test checks)
+- Git LFS (`git-lfs`) for `die/thingmabob.gds`; run `git lfs install` and `git lfs pull` after cloning
 - Icarus Verilog (`iverilog`, `vvp`) optional for the RTL test
 
 ```bash
@@ -85,7 +86,7 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 - **SoC:** Thingmabob adds flat RAM, a 4 MiB-superpage Micro-MMU and six MMIO devices. The 2P + 2E cluster is specified; the RTL and boot demo exercise one 4-strand P-core. See [docs/thingmabob.md](docs/thingmabob.md).
 - **Kernel:** XNU-T2M boots from reset, builds a 32 KiB V9 trap table and a root page table, enables the Micro-MMU, probes Thingmabob through Platform Expert, loads the T2X1 initrd, creates three Mach threads (each with a 0x140-byte TCB), enters user mode with `RETRY`, takes syscalls on `ta 0` (TT 0x100) and timer preemption on TT 0x04A every 6000 cycles, and powers off after all threads exit. See [xnu-t2m/README.md](xnu-t2m/README.md).
 - **Emulator:** `t2emu` is the reference model for everything the RTL does not implement (register windows in use, privilege, traps, timer IRQs, CAS/SWAP/LDSTUB, Micro-MMU). It also emits statistics and the analytical energy model.
-- **Die:** [die/thingmabob.gds](die/thingmabob.gds) is a real Sky130A standard-cell GDSII layout of the `kestrel_t2m_core` RTL, produced by the LibreLane 3.0.19 Classic flow (OpenROAD place-and-route, Magic/Netgen/KLayout signoff tools) in [flow/](flow/README.md). It is the 2-strand E-core configuration at a 100 ns clock: 1543.61 × 1554.33 µm, 577,051 placed instances (105,716 standard-cell/tap/buffer/logic plus 471,335 fill/decap cells), and **no SRAM macros** (the RTL register files become standard-cell flip-flops). It is a core-only layout without a padframe, SRAM, FPGA fabric or SoC peripherals. [die/thingmabob_dieshot.png](die/thingmabob_dieshot.png) is a die-shot-style PNG rasterized directly from the flattened GDSII geometry by `tools/render_asic_dieshot.py`; its colors and optics are stylized, not a micrograph. [die/README.md](die/README.md) has the flow summary, signoff results and limits.
+- **Die:** [die/thingmabob.gds](die/thingmabob.gds) is a real Sky130A standard-cell GDSII layout of the `kestrel_t2m_core` RTL, produced by the LibreLane 3.0.19 Classic flow (OpenROAD place-and-route, Magic/Netgen/KLayout signoff tools) in [flow/](flow/README.md). The 165.5 MB file is stored with Git LFS, so run `git lfs install` and `git lfs pull` after cloning. It is the 2-strand E-core configuration at a 100 ns clock: 1543.61 × 1554.33 µm, 577,051 placed instances (105,716 standard-cell/tap/buffer/logic plus 471,335 fill/decap cells), and **no SRAM macros** (the RTL register files become standard-cell flip-flops). It is a core-only layout without a padframe, SRAM, FPGA fabric or SoC peripherals. [die/thingmabob_dieshot.png](die/thingmabob_dieshot.png) is a die-shot-style PNG rasterized directly from the flattened GDSII geometry by `tools/render_asic_dieshot.py`; its colors and optics are stylized, not a micrograph. [die/README.md](die/README.md) has the flow summary, signoff results and limits.
 
 ## Repository layout
 
@@ -96,7 +97,7 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 ├── bench/vector_bench.s     64-byte scalar vs packed vadd.b8 microbenchmark
 ├── die/
 │   ├── README.md            real ASIC die guide, flow summary, signoff results and limits
-│   ├── thingmabob.gds       placed-and-routed Sky130 standard-cell GDSII (no SRAM macros)
+│   ├── thingmabob.gds       placed-and-routed Sky130 standard-cell GDSII (Git LFS; no SRAM macros)
 │   ├── thingmabob.die.json  machine-readable manifest, hashes, metrics and signoff summary
 │   └── thingmabob_dieshot.png  die-shot-style render from the flattened GDSII geometry
 ├── docs/

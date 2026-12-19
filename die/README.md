@@ -18,6 +18,11 @@ not taped out and not fabricated silicon.
 | `thingmabob_dieshot.png` | 1600 × 1600 RGB die-shot-style PNG rasterized directly from the GDSII hierarchy by `tools/render_asic_dieshot.py` (16 rendered Sky130 layer/datatype pairs). Colours and optics are stylized, not a micrograph. |
 | `thingmabob.die.json` | Manifest with SHA-256 hashes, geometry counts, die metrics, signoff summary and limits. |
 
+`thingmabob.gds` is stored with Git LFS because it is 165,529,336 bytes. After
+cloning, run `git lfs install` and `git lfs pull` to fetch the real GDS file;
+without Git LFS, the working tree contains only a 134-byte pointer file and
+`make die-check` or `make dieshot` cannot read the layout.
+
 Primary GDS SHA-256:
 `20a02dc10b980518bab0a1ea343d5f0651dd03efbe74f98cbe6bf05d9657c9ce`.
 The same GDS is in the flow output
@@ -129,6 +134,7 @@ XOR (0 differences).
 ## Checking and re-rendering
 
 ```bash
+git lfs install && git lfs pull   # after a fresh clone, fetch the real GDS
 python3 tests/asic_check.py die   # or: make die-check
 make dieshot                      # re-render PNG from die/thingmabob.gds
 ```
