@@ -208,29 +208,40 @@ cycles, traps, timer IRQs, syscalls, WFI count, instruction classes, hints,
 modeled energy, per-strand retired instruction counts, LEDs, DVFS request and
 the UART log (`--stats-json`).
 
-## 6. Die floorplan (illustrative)
+## 6. ASIC core die (real GDSII from RTL)
 
-The target THMB-1000 floorplan is in [`die/thingmabob.gds`](../die/thingmabob.gds),
-with a vector preview in [`die/thingmabob.svg`](../die/thingmabob.svg) and a
-manifest in [`die/thingmabob.die.json`](../die/thingmabob.die.json). It is a
-12.0 × 12.0 mm die with 14 blocks in a 10.6 × 10.6 mm block field: two P-cores,
-two E-cores, clock/reset/PMU, cluster fabric, Micro-MMU, peripherals, memory
-controller, I/O & test and four 16 MiB RAM slices (32 × 2 MiB banks). A 72-pad
-ring (600 µm pitch) surrounds the core, with 42 power/ground pads and 30
-signal/test pads. The GDSII stream is generated from the specification by
-[`tools/gen_die.py`](../tools/gen_die.py) and checked by
-[`tests/die_check.py`](../tests/die_check.py); see
-[`die/README.md`](../die/README.md) for the block table, layer map and limits.
+The real ASIC layout is [`die/thingmabob.gds`](../die/thingmabob.gds): a
+placed-and-routed Sky130A standard-cell core built from
+`rtl/kestrel_t2m_core.v` with LibreLane 3.0.19 (OpenROAD Classic flow). It is
+the **2-strand E-core** configuration at a **100 ns (10 MHz)** clock, with
+die size 1543.61 × 1554.33 µm (2.399 mm²) and 577,051 placed instances
+(105,716 standard-cell/tap/buffer/logic plus 471,335 fill/decap cells). It contains **no SRAM macros** and no FPGA fabric; the RTL register
+files synthesize into standard-cell flip-flops. There is no padframe, MMIO,
+MMU or 64 MiB memory in this core-only layout.
 
-The die file is illustrative: it is not synthesized from RTL, placed, routed,
-DRC/LVS checked or tapeout-ready. It depicts the 2P + 2E target cluster rather
-than the single 4-strand RTL prototype. Build and check it with `make die` and
-`make die-check`.
+A manifest with hashes, metrics and signoff results is in
+[`die/thingmabob.die.json`](../die/thingmabob.die.json), and
+[`die/thingmabob_dieshot.png`](../die/thingmabob_dieshot.png) is a
+die-shot-style PNG rendered directly from the flattened GDSII geometry by
+[`tools/render_asic_dieshot.py`](../tools/render_asic_dieshot.py). The flow
+configuration and notes are in [`flow/`](../flow/README.md);
+[`tests/asic_check.py`](../tests/asic_check.py) independently checks the GDSII,
+manifest, PNG and archived reports. See [`die/README.md`](../die/README.md) for
+signoff results and limits.
+
+The layout is a pre-tapeout core result, not foundry-qualified signoff and not
+silicon. The 4-strand P-core configuration exceeded available memory during
+synthesis, and the 2P + 2E SoC cluster with cache, fabric and MMIO remains a
+specification/emulator target rather than this die. The die-shot palette and
+lighting are stylized, not a micrograph. Render and check with `make dieshot`
+and `make die-check`.
 
 ## 7. Limits
 
-- Only one 4-strand P-core is instantiated. The 2P + 2E cluster diagram and the
-  die file in `die/` show the target specification, not the working prototype.
+- Only one Kestrel T2M core is instantiated in the RTL. The 2P + 2E cluster
+  diagram and the 64 MiB RAM in `t2emu` show the target specification, not the
+  working RTL or the ASIC core layout. The ASIC die is the 2-strand E-core
+  configuration and contains no SRAM macros.
 - No cache hierarchy, coherent fabric or memory controller is modeled.
 - `DVFS_REQ` and `hint` are recorded/read back but do not alter clock
   frequency or route to separate cores.

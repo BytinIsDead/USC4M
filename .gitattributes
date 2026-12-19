@@ -1,0 +1,2 @@
+# Store the large real GDSII layout with Git LFS (GitHub rejects files over 100 MB).
+die/thingmabob.gds filter=lfs diff=lfs merge=lfs -text

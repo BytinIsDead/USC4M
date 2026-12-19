@@ -338,17 +338,19 @@ PASS  Kestrel T2M RTL prototype in Icarus Verilog (4 strands, 5262 cycles)
 The RTL script honors `IVERILOG`, `VVP` and `IVERILOG_ARGS` environment
 variables (or the same names as `make` variables) for nonstandard installs.
 
-Separate from `make test`, `make die-check` validates the existing illustrative
-die artifacts in `die/` (`thingmabob.gds`, `thingmabob.svg` and
-`thingmabob.die.json`) with the independent GDSII/SVG/manifest parser in
-`tests/die_check.py`; it does not regenerate them (`make die` rebuilds them).
-Observed: valid GDSII v600 stream with 9 structures, 71,827 records, 14 blocks,
-81 subblocks, 72 pads, 32 SRAM banks and 16,804 SREFs; all block/subblock
-frames, leaf origins, 16,676 tile origins, 30 layer-25 rectangles and 25 port
-markers match the manifest; SVG and manifest match. A corrupt GDS, a moved
-SRAM-bank SREF and swapped signal/power pad leaves were rejected in mutation
-tests. The SVG preview was also rendered in a browser with no text overlap or
-overflow. See [die/README.md](../die/README.md).
+Separate from `make test`, `make die-check` validates the real ASIC die
+artifacts in `die/` (`thingmabob.gds`, `thingmabob.die.json` and
+`thingmabob_dieshot.png`) and the archived reports in `flow/reports/` with the
+independent GDSII/manifest/PNG parser in `tests/asic_check.py`; it does not
+regenerate them. `make dieshot` rasterizes the PNG directly from the existing
+GDSII geometry with `tools/render_asic_dieshot.py`. Observed `make die-check`:
+**PASS** — GDSII v3 `kestrel_t2m_core`, 113 structures, 165,529,336 bytes, 33
+layer/datatype pairs, 577,051 top-level SREFs, 1,366,425 top boundaries,
+21,094,694 flattened boundary instances, bounds 1543.61 × 1554.33 µm; decoded
+1600 × 1600 PNG metadata and pixel hash match with 431 sampled colour bins;
+manifest, input hashes and 15 archived reports match. Open-source signoff
+results (Magic/KLayout DRC, XOR, Netgen LVS, antenna failure and pre-PnR
+only timing) are recorded in [die/README.md](../die/README.md).
 
 **Coverage gaps:** the ISA conformance test covers illegal, privileged,
 divide-by-zero, unaligned and software traps plus a user-mode trap/`RETRY`
@@ -374,11 +376,16 @@ not compare against a third-party SPARC V9 simulator.
 - Caches and a real memory hierarchy; the model is flat memory with a
   one-level Micro-MMU.
 - Floating-point and wider crypto beyond CRC32C.
-- Synthesis, timing closure, area/power characterization or any silicon
-  measurement.
-- A physical implementation of the design. The GDSII file in `die/` is an
-  illustrative architectural floorplan generated from the specification; it is
-  not synthesized from this RTL, placed, routed or DRC/LVS checked.
+- Silicon measurement or foundry signoff. The layout in `die/` is a real
+  Sky130A standard-cell core built from the RTL with LibreLane/OpenROAD, but it
+  is the 2-strand E-core configuration at a 100 ns clock, has no SRAM macros,
+  no padframe and no SoC peripherals, and comes from an open-source flow that
+  is not foundry-qualified. See `die/README.md` for exactly which timing, DRC,
+  LVS, XOR and antenna checks passed or failed.
+- A physical implementation of the full 2P + 2E SoC. The die is core-only; the
+  64 MiB RAM exists only in `t2emu`. The die-shot PNG in `die/` is a stylized
+  render of the real GDSII geometry, not a silicon micrograph or fabrication
+  result.
 
 **Natural next steps**
 

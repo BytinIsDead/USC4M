@@ -1,2465 +1,277 @@
 {
-  "name": "Thingmabob THMB-1000",
-  "cpu": "Kestrel T2M",
-  "isa": "T2M ISA v2.0 (SPARC V9 base integer subset + T2M mobile extensions)",
-  "generator": "tools/gen_die.py",
-  "status": "illustrative architectural floorplan; not synthesized, placed, routed, DRC/LVS checked, or tapeout-ready",
-  "units": {
-    "user_unit": "um",
-    "database_unit": "nm",
-    "database_unit_m": 1e-09
+  "schema": "thingmabob-asic-die-1",
+  "artifact": "Thingmabob Kestrel T2M core Sky130A standard-cell ASIC die",
+  "inputs": {
+    "rtl": {
+      "path": "rtl/kestrel_t2m_core.v",
+      "sha256": "3e5e6b4dcf7e6e100c800414677c2a783087fdf6284c35fefa3e0425fa1e844d",
+      "note": "Synthesized with NUM_STRANDS=2"
+    },
+    "flow_config": {
+      "path": "flow/config.json",
+      "sha256": "d80019b8c9cbfdd26d26035339645985a902775524b88673333215a65c41306d"
+    },
+    "constraints_sdc": {
+      "path": "flow/constraints.sdc",
+      "sha256": "b1976d4d6d32d0f7c4c5710e101ddfa5225ab66ab644a1e356fc164421995b95"
+    }
   },
-  "svg": {
-    "viewBox": [
-      0,
-      0,
-      1800,
-      1450
+  "gds": {
+    "file": "thingmabob.gds",
+    "sha256": "20a02dc10b980518bab0a1ea343d5f0651dd03efbe74f98cbe6bf05d9657c9ce",
+    "bytes": 165529336,
+    "library": "kestrel_t2m_core",
+    "version": 3,
+    "units": {
+      "user_unit_um": 0.001,
+      "database_unit_m": 1e-09
+    },
+    "structures": 113,
+    "top_cell": "kestrel_t2m_core",
+    "top_counts": {
+      "srefs": 577051,
+      "boundaries": 1366425,
+      "paths": 0,
+      "texts": 376,
+      "arefs": 0,
+      "nodes": 0
+    },
+    "bounds_um": [
+      0.0,
+      0.0,
+      1543.61,
+      1554.33
     ],
-    "width_px": 1800,
-    "height_px": 1450
+    "bounds_dbu": [
+      0.0,
+      0.0,
+      1543610.0,
+      1554330.0
+    ],
+    "layer_shape_counts": {
+      "64/16": 543792,
+      "64/20": 577051,
+      "65/20": 1028089,
+      "65/44": 66670,
+      "66/15": 10,
+      "66/20": 1100436,
+      "66/44": 5368570,
+      "67/16": 523138,
+      "67/20": 1914371,
+      "67/44": 4031528,
+      "68/16": 1155100,
+      "68/20": 1454301,
+      "68/44": 337971,
+      "69/16": 327,
+      "69/20": 160942,
+      "69/44": 61303,
+      "70/16": 9,
+      "70/20": 31973,
+      "70/44": 40642,
+      "71/16": 20,
+      "71/20": 9137,
+      "71/44": 1905,
+      "72/16": 20,
+      "72/20": 837,
+      "78/44": 581921,
+      "81/4": 577051,
+      "81/14": 1,
+      "93/44": 610386,
+      "94/20": 610386,
+      "95/20": 493197,
+      "122/16": 543792,
+      "235/4": 1,
+      "236/0": 487810
+    },
+    "flattened_boundary_instances": 21094694,
+    "tool": "LibreLane 3.0.19 Classic flow (Magic streamout)",
+    "flattened_boundary_and_path_elements": 22312687,
+    "flattened_render_layer_elements": 16185726
   },
   "die": {
-    "width_um": 12000,
-    "height_um": 12000,
-    "area_mm2": 144.0
+    "top_cell": "kestrel_t2m_core",
+    "width_um": 1543.61,
+    "height_um": 1554.33,
+    "die_area_um2": 2399280,
+    "die_area_mm2": 2.39928,
+    "core_area_um2": 2346440,
+    "core_area_mm2": 2.34644,
+    "stdcell_utilization": 0.292513,
+    "placed_instances_total": 577051,
+    "stdcell_instances_including_tap_buffer_logic": 105716,
+    "fill_decap_cell_instances": 471335,
+    "stdcell_area_um2": 686366,
+    "fill_area_um2": 1660080,
+    "macros": 0,
+    "sram_macros": 0,
+    "padcells": 0,
+    "pdk": "sky130A",
+    "stdcell_library": "sky130_fd_sc_hd",
+    "synth_parameters": [
+      "NUM_STRANDS=2"
+    ],
+    "clock_period_ns": 100.0,
+    "clock_frequency_mhz": 10.0,
+    "config_note": "2-strand E-core RTL configuration; core-only layout with no SRAM macros, padframe or FPGA fabric",
+    "routed_wirelength_um": 7569162,
+    "routed_vias": 601903,
+    "flow_completed_stages": "reached stage 80/80 with the skipped/disabled steps listed in signoff.skipped_or_disabled"
   },
-  "core_boundary": {
-    "x_um": 640,
-    "y_um": 640,
-    "width_um": 10720,
-    "height_um": 10720,
-    "area_mm2": 114.9184
+  "dieshot": {
+    "file": "thingmabob_dieshot.png",
+    "sha256": "d1bb453a5de6af457c5a05f1c133cecfe49610585beae4380538fd34953d31d8",
+    "bytes": 6211979,
+    "width": 1600,
+    "height": 1600,
+    "pixels_sha256": "37daad4f9201e5045141389fb60ed5a20fa3668f7f105538fca400b0e0c8e78f",
+    "renderer": "tools/render_asic_dieshot.py",
+    "note": "Stylized optical render rasterized directly from the GDSII hierarchy; not a micrograph or fabricated-silicon measurement"
   },
-  "block_field": {
-    "x_um": 700,
-    "y_um": 700,
-    "width_um": 10600,
-    "height_um": 10600,
-    "area_mm2": 112.36
-  },
-  "cluster": {
-    "p_cores": 2,
-    "p_strands_per_core": 4,
-    "e_cores": 2,
-    "e_strands_per_core": 2,
-    "total_hardware_threads": 12,
-    "ram_slices": 4,
-    "ram_slice_mib": 16,
-    "ram_banks": 32,
-    "ram_bank_mib": 2,
-    "ram_total_mib": 64
-  },
-  "blocks": [
+  "reports": [
     {
-      "id": "pcore0",
-      "title": "P-core 0 · 4 strands",
-      "gds_label": "P-CORE 0 / 4 STRANDS",
-      "category": "pcore",
-      "x_um": 700,
-      "y_um": 7500,
-      "width_um": 2700,
-      "height_um": 3600,
-      "area_mm2": 9.72,
-      "subblocks": [
-        {
-          "label": "Fetch / PC",
-          "x_um": 740,
-          "y_um": 10300,
-          "width_um": 1180,
-          "height_um": 760,
-          "area_mm2": 0.8968,
-          "fill": "logic"
-        },
-        {
-          "label": "Decode / issue",
-          "x_um": 1960,
-          "y_um": 10300,
-          "width_um": 1400,
-          "height_um": 760,
-          "area_mm2": 1.064,
-          "fill": "logic"
-        },
-        {
-          "label": "Strand RF",
-          "x_um": 740,
-          "y_um": 8380,
-          "width_um": 860,
-          "height_um": 1880,
-          "area_mm2": 1.6168,
-          "fill": "rf",
-          "sub": "4 strands",
-          "leaf": "THMB_RF_MACRO",
-          "leaf_count": 4,
-          "leaf_width_um": 800,
-          "leaf_height_um": 420,
-          "leaf_cols": 1,
-          "leaf_rows": 4,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 20
-        },
-        {
-          "label": "INT ALU",
-          "x_um": 1640,
-          "y_um": 9340,
-          "width_um": 840,
-          "height_um": 920,
-          "area_mm2": 0.7728,
-          "fill": "logic",
-          "sub": "shifts"
-        },
-        {
-          "label": "MUL / DIV",
-          "x_um": 2520,
-          "y_um": 9340,
-          "width_um": 840,
-          "height_um": 920,
-          "area_mm2": 0.7728,
-          "fill": "logic"
-        },
-        {
-          "label": "LSU",
-          "x_um": 1640,
-          "y_um": 8380,
-          "width_um": 840,
-          "height_um": 920,
-          "area_mm2": 0.7728,
-          "fill": "logic",
-          "sub": "load / store"
-        },
-        {
-          "label": "SIMD / CRC32C",
-          "x_um": 2520,
-          "y_um": 8380,
-          "width_um": 840,
-          "height_um": 920,
-          "area_mm2": 0.7728,
-          "fill": "logic"
-        },
-        {
-          "label": "Trap / ASR",
-          "x_um": 740,
-          "y_um": 7540,
-          "width_um": 1280,
-          "height_um": 800,
-          "area_mm2": 1.024,
-          "fill": "logic",
-          "sub": "MMU I/F"
-        },
-        {
-          "label": "Clock / power",
-          "x_um": 2060,
-          "y_um": 7540,
-          "width_um": 1300,
-          "height_um": 800,
-          "area_mm2": 1.04,
-          "fill": "logic"
-        }
-      ]
+      "path": "flow/reports/antenna_summary.rpt",
+      "sha256": "de6537a97f55048d3937092a7c93a3bd8524145b9ed55b6545d1fd4bf6622d1c",
+      "bytes": 269983
     },
     {
-      "id": "pcore1",
-      "title": "P-core 1 · 4 strands",
-      "gds_label": "P-CORE 1 / 4 STRANDS",
-      "category": "pcore",
-      "x_um": 3600,
-      "y_um": 7500,
-      "width_um": 2700,
-      "height_um": 3600,
-      "area_mm2": 9.72,
-      "subblocks": [
-        {
-          "label": "Fetch / PC",
-          "x_um": 3640,
-          "y_um": 10300,
-          "width_um": 1180,
-          "height_um": 760,
-          "area_mm2": 0.8968,
-          "fill": "logic"
-        },
-        {
-          "label": "Decode / issue",
-          "x_um": 4860,
-          "y_um": 10300,
-          "width_um": 1400,
-          "height_um": 760,
-          "area_mm2": 1.064,
-          "fill": "logic"
-        },
-        {
-          "label": "Strand RF",
-          "x_um": 3640,
-          "y_um": 8380,
-          "width_um": 860,
-          "height_um": 1880,
-          "area_mm2": 1.6168,
-          "fill": "rf",
-          "sub": "4 strands",
-          "leaf": "THMB_RF_MACRO",
-          "leaf_count": 4,
-          "leaf_width_um": 800,
-          "leaf_height_um": 420,
-          "leaf_cols": 1,
-          "leaf_rows": 4,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 20
-        },
-        {
-          "label": "INT ALU",
-          "x_um": 4540,
-          "y_um": 9340,
-          "width_um": 840,
-          "height_um": 920,
-          "area_mm2": 0.7728,
-          "fill": "logic",
-          "sub": "shifts"
-        },
-        {
-          "label": "MUL / DIV",
-          "x_um": 5420,
-          "y_um": 9340,
-          "width_um": 840,
-          "height_um": 920,
-          "area_mm2": 0.7728,
-          "fill": "logic"
-        },
-        {
-          "label": "LSU",
-          "x_um": 4540,
-          "y_um": 8380,
-          "width_um": 840,
-          "height_um": 920,
-          "area_mm2": 0.7728,
-          "fill": "logic",
-          "sub": "load / store"
-        },
-        {
-          "label": "SIMD / CRC32C",
-          "x_um": 5420,
-          "y_um": 8380,
-          "width_um": 840,
-          "height_um": 920,
-          "area_mm2": 0.7728,
-          "fill": "logic"
-        },
-        {
-          "label": "Trap / ASR",
-          "x_um": 3640,
-          "y_um": 7540,
-          "width_um": 1280,
-          "height_um": 800,
-          "area_mm2": 1.024,
-          "fill": "logic",
-          "sub": "MMU I/F"
-        },
-        {
-          "label": "Clock / power",
-          "x_um": 4960,
-          "y_um": 7540,
-          "width_um": 1300,
-          "height_um": 800,
-          "area_mm2": 1.04,
-          "fill": "logic"
-        }
-      ]
+      "path": "flow/reports/detailed_routing_metrics.json",
+      "sha256": "8b9732f7dc6c8569aadbae5a6531f7d971ce67106f29f0948607d7d6d966bebd",
+      "bytes": 3638
     },
     {
-      "id": "ecore0",
-      "title": "E-core 0 · 2 strands",
-      "gds_label": "E-CORE 0 / 2 STRANDS",
-      "category": "ecore",
-      "x_um": 6500,
-      "y_um": 7500,
-      "width_um": 1400,
-      "height_um": 3600,
-      "area_mm2": 5.04,
-      "subblocks": [
-        {
-          "label": "Fetch / decode / issue",
-          "x_um": 6540,
-          "y_um": 10360,
-          "width_um": 1320,
-          "height_um": 700,
-          "area_mm2": 0.924,
-          "fill": "logic"
-        },
-        {
-          "label": "Strand RF",
-          "x_um": 6540,
-          "y_um": 8520,
-          "width_um": 520,
-          "height_um": 1800,
-          "area_mm2": 0.936,
-          "fill": "rf",
-          "sub": "2 strands",
-          "leaf": "THMB_RF_SMALL",
-          "leaf_count": 2,
-          "leaf_width_um": 440,
-          "leaf_height_um": 820,
-          "leaf_cols": 1,
-          "leaf_rows": 2,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 30
-        },
-        {
-          "label": "INT ALU",
-          "x_um": 7100,
-          "y_um": 9440,
-          "width_um": 760,
-          "height_um": 880,
-          "area_mm2": 0.6688,
-          "fill": "logic",
-          "sub": "MUL / DIV"
-        },
-        {
-          "label": "LSU / SIMD",
-          "x_um": 7100,
-          "y_um": 8520,
-          "width_um": 760,
-          "height_um": 880,
-          "area_mm2": 0.6688,
-          "fill": "logic",
-          "sub": "CRC32C"
-        },
-        {
-          "label": "Trap / ASR",
-          "x_um": 6540,
-          "y_um": 7540,
-          "width_um": 640,
-          "height_um": 940,
-          "area_mm2": 0.6016,
-          "fill": "logic",
-          "sub": "MMU I/F"
-        },
-        {
-          "label": "Clock / power",
-          "x_um": 7220,
-          "y_um": 7540,
-          "width_um": 640,
-          "height_um": 940,
-          "area_mm2": 0.6016,
-          "fill": "logic"
-        }
-      ]
+      "path": "flow/reports/disconnected_pins_metrics.json",
+      "sha256": "079d6efb4779a91a278b5f9bbdeb14f29376a199ae80317ddeb85e7ebc3a1689",
+      "bytes": 217
     },
     {
-      "id": "ecore1",
-      "title": "E-core 1 · 2 strands",
-      "gds_label": "E-CORE 1 / 2 STRANDS",
-      "category": "ecore",
-      "x_um": 8100,
-      "y_um": 7500,
-      "width_um": 1400,
-      "height_um": 3600,
-      "area_mm2": 5.04,
-      "subblocks": [
-        {
-          "label": "Fetch / decode / issue",
-          "x_um": 8140,
-          "y_um": 10360,
-          "width_um": 1320,
-          "height_um": 700,
-          "area_mm2": 0.924,
-          "fill": "logic"
-        },
-        {
-          "label": "Strand RF",
-          "x_um": 8140,
-          "y_um": 8520,
-          "width_um": 520,
-          "height_um": 1800,
-          "area_mm2": 0.936,
-          "fill": "rf",
-          "sub": "2 strands",
-          "leaf": "THMB_RF_SMALL",
-          "leaf_count": 2,
-          "leaf_width_um": 440,
-          "leaf_height_um": 820,
-          "leaf_cols": 1,
-          "leaf_rows": 2,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 30
-        },
-        {
-          "label": "INT ALU",
-          "x_um": 8700,
-          "y_um": 9440,
-          "width_um": 760,
-          "height_um": 880,
-          "area_mm2": 0.6688,
-          "fill": "logic",
-          "sub": "MUL / DIV"
-        },
-        {
-          "label": "LSU / SIMD",
-          "x_um": 8700,
-          "y_um": 8520,
-          "width_um": 760,
-          "height_um": 880,
-          "area_mm2": 0.6688,
-          "fill": "logic",
-          "sub": "CRC32C"
-        },
-        {
-          "label": "Trap / ASR",
-          "x_um": 8140,
-          "y_um": 7540,
-          "width_um": 640,
-          "height_um": 940,
-          "area_mm2": 0.6016,
-          "fill": "logic",
-          "sub": "MMU I/F"
-        },
-        {
-          "label": "Clock / power",
-          "x_um": 8820,
-          "y_um": 7540,
-          "width_um": 640,
-          "height_um": 940,
-          "area_mm2": 0.6016,
-          "fill": "logic"
-        }
-      ]
+      "path": "flow/reports/final_metrics.json",
+      "sha256": "ec602965f9b2de4aeefaf1c2a9a42db17520eb41941617dd2b6d7c764ae866ee",
+      "bytes": 8843
     },
     {
-      "id": "sys",
-      "title": "Clock, reset & PMU",
-      "gds_label": "CLOCK / RESET / PMU",
-      "category": "system",
-      "x_um": 9700,
-      "y_um": 7500,
-      "width_um": 1600,
-      "height_um": 3600,
-      "area_mm2": 5.76,
-      "subblocks": [
-        {
-          "label": "Reset / boot",
-          "x_um": 9740,
-          "y_um": 7560,
-          "width_um": 1520,
-          "height_um": 840,
-          "area_mm2": 1.2768,
-          "fill": "logic",
-          "sub": "PC=0, nPC=4"
-        },
-        {
-          "label": "Clock / PLL",
-          "x_um": 9740,
-          "y_um": 8440,
-          "width_um": 1520,
-          "height_um": 840,
-          "area_mm2": 1.2768,
-          "fill": "logic",
-          "sub": "1.4 GHz model"
-        },
-        {
-          "label": "Power / DVFS",
-          "x_um": 9740,
-          "y_um": 9320,
-          "width_um": 1520,
-          "height_um": 840,
-          "area_mm2": 1.2768,
-          "fill": "logic",
-          "sub": "DVFS_REQ"
-        },
-        {
-          "label": "PMU / energy",
-          "x_um": 9740,
-          "y_um": 10200,
-          "width_um": 1520,
-          "height_um": 840,
-          "area_mm2": 1.2768,
-          "fill": "logic",
-          "sub": "ENERGY_UJ"
-        }
-      ]
+      "path": "flow/reports/klayout_drc.json",
+      "sha256": "16214d2fe423079d5337d46df5591231798a14dab8ecb9650e6bc52519a27d42",
+      "bytes": 4811
     },
     {
-      "id": "fabric",
-      "title": "Cluster fabric / NoC",
-      "gds_label": "CLUSTER FABRIC / NOC",
-      "category": "fabric",
-      "x_um": 700,
-      "y_um": 6700,
-      "width_um": 10600,
-      "height_um": 600,
-      "area_mm2": 6.36,
-      "subblocks": []
+      "path": "flow/reports/klayout_drc.lyrdb",
+      "sha256": "5e03ba43b0bd633e835f4d3a70c8be26ff700b3f3097d7b071f7b0985a149f32",
+      "bytes": 40361
     },
     {
-      "id": "mmu",
-      "title": "Micro-MMU",
-      "gds_label": "MICRO-MMU",
-      "category": "mmu",
-      "x_um": 700,
-      "y_um": 4900,
-      "width_um": 1600,
-      "height_um": 1600,
-      "area_mm2": 2.56,
-      "subblocks": [
-        {
-          "label": "Fault / ASR regs",
-          "x_um": 740,
-          "y_um": 4940,
-          "width_um": 1520,
-          "height_um": 480,
-          "area_mm2": 0.7296,
-          "fill": "logic",
-          "sub": "faddr / fstat"
-        },
-        {
-          "label": "Root PTE walk",
-          "x_um": 740,
-          "y_um": 5460,
-          "width_um": 1520,
-          "height_um": 480,
-          "area_mm2": 0.7296,
-          "fill": "logic",
-          "sub": "table @ 0x30000"
-        },
-        {
-          "label": "4-entry Micro-MMU",
-          "x_um": 740,
-          "y_um": 5980,
-          "width_um": 1520,
-          "height_um": 480,
-          "area_mm2": 0.7296,
-          "fill": "logic",
-          "sub": "4 MiB pages"
-        }
-      ]
+      "path": "flow/reports/klayout_xor.log",
+      "sha256": "8f96ab0af01dc78d5ca54c8e68e6cbbaa18fa08de87d2851241e72ca2aed117e",
+      "bytes": 21117
     },
     {
-      "id": "periph",
-      "title": "Peripherals",
-      "gds_label": "PERIPHERALS",
-      "category": "periph",
-      "x_um": 2500,
-      "y_um": 4900,
-      "width_um": 3200,
-      "height_um": 1600,
-      "area_mm2": 5.12,
-      "subblocks": [
-        {
-          "label": "MMIO bridge",
-          "x_um": 2540,
-          "y_um": 4940,
-          "width_um": 720,
-          "height_um": 1520,
-          "area_mm2": 1.0944,
-          "fill": "logic"
-        },
-        {
-          "label": "UART0",
-          "x_um": 3300,
-          "y_um": 5720,
-          "width_um": 1140,
-          "height_um": 740,
-          "area_mm2": 0.8436,
-          "fill": "logic",
-          "sub": "0x1000_0000"
-        },
-        {
-          "label": "TIMER0",
-          "x_um": 4480,
-          "y_um": 5720,
-          "width_um": 1180,
-          "height_um": 740,
-          "area_mm2": 0.8732,
-          "fill": "logic",
-          "sub": "mtime + 4 cmp"
-        },
-        {
-          "label": "SYSINFO",
-          "x_um": 3300,
-          "y_um": 4940,
-          "width_um": 760,
-          "height_um": 740,
-          "area_mm2": 0.5624,
-          "fill": "logic",
-          "sub": "0x1000_0800"
-        },
-        {
-          "label": "GPIO",
-          "x_um": 4100,
-          "y_um": 4940,
-          "width_um": 760,
-          "height_um": 740,
-          "area_mm2": 0.5624,
-          "fill": "logic",
-          "sub": "0x1000_3000"
-        },
-        {
-          "label": "FINISHER",
-          "x_um": 4900,
-          "y_um": 4940,
-          "width_um": 760,
-          "height_um": 740,
-          "area_mm2": 0.5624,
-          "fill": "logic",
-          "sub": "0x1000_FF00"
-        }
-      ]
+      "path": "flow/reports/lvs.netgen.json",
+      "sha256": "bbb1329cb174882d23d265838b4d97b534caf88ae2f7240771182a55e59e2c3c",
+      "bytes": 58734
     },
     {
-      "id": "memctrl",
-      "title": "Memory controller",
-      "gds_label": "MEMORY CONTROLLER",
-      "category": "memctrl",
-      "x_um": 5900,
-      "y_um": 4900,
-      "width_um": 2600,
-      "height_um": 1600,
-      "area_mm2": 4.16,
-      "subblocks": [
-        {
-          "label": "Cluster port / arbiter",
-          "x_um": 5940,
-          "y_um": 5940,
-          "width_um": 2520,
-          "height_um": 520,
-          "area_mm2": 1.3104,
-          "fill": "logic"
-        },
-        {
-          "label": "Address decode",
-          "x_um": 5940,
-          "y_um": 4940,
-          "width_um": 1240,
-          "height_um": 960,
-          "area_mm2": 1.1904,
-          "fill": "logic"
-        },
-        {
-          "label": "RAM control",
-          "x_um": 7220,
-          "y_um": 4940,
-          "width_um": 1240,
-          "height_um": 960,
-          "area_mm2": 1.1904,
-          "fill": "logic"
-        }
-      ]
+      "path": "flow/reports/lvs.netgen.rpt",
+      "sha256": "4558b281e30f91300d1f5f17de7faf02376f7d4eaed505c62546b9e26c237a05",
+      "bytes": 213588
     },
     {
-      "id": "iotest",
-      "title": "I/O & test",
-      "gds_label": "I/O & TEST",
-      "category": "iotest",
-      "x_um": 8700,
-      "y_um": 4900,
-      "width_um": 2600,
-      "height_um": 1600,
-      "area_mm2": 4.16,
-      "subblocks": [
-        {
-          "label": "Pad mux / I/O ctrl",
-          "x_um": 8740,
-          "y_um": 5940,
-          "width_um": 2520,
-          "height_um": 520,
-          "area_mm2": 1.3104,
-          "fill": "logic"
-        },
-        {
-          "label": "JTAG TAP",
-          "x_um": 8740,
-          "y_um": 4940,
-          "width_um": 1240,
-          "height_um": 960,
-          "area_mm2": 1.1904,
-          "fill": "logic"
-        },
-        {
-          "label": "RAM BIST / scan",
-          "x_um": 10020,
-          "y_um": 4940,
-          "width_um": 1240,
-          "height_um": 960,
-          "area_mm2": 1.1904,
-          "fill": "logic"
-        }
-      ]
+      "path": "flow/reports/magic_drc.log",
+      "sha256": "0919f1e404fefb9406fda1de1fbe755d9f12946aa023b70ee20381a8e4c2767a",
+      "bytes": 7070
     },
     {
-      "id": "ram0",
-      "title": "RAM 0 · 16 MiB",
-      "gds_label": "RAM 0 / 16 MiB",
-      "category": "ram",
-      "x_um": 700,
-      "y_um": 2800,
-      "width_um": 5200,
-      "height_um": 1900,
-      "area_mm2": 9.88,
-      "subblocks": [
-        {
-          "label": "Bank 0",
-          "x_um": 825,
-          "y_um": 2925,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 1",
-          "x_um": 2075,
-          "y_um": 2925,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 2",
-          "x_um": 3325,
-          "y_um": 2925,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 3",
-          "x_um": 4575,
-          "y_um": 2925,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 4",
-          "x_um": 825,
-          "y_um": 3775,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 5",
-          "x_um": 2075,
-          "y_um": 3775,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 6",
-          "x_um": 3325,
-          "y_um": 3775,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 7",
-          "x_um": 4575,
-          "y_um": 3775,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        }
-      ]
+      "path": "flow/reports/magic_drc.lyrdb",
+      "sha256": "bc83365778ff88a840c40bea8d0d280ec2048db6d59854529eae13a2b51fd2e4",
+      "bytes": 161
     },
     {
-      "id": "ram1",
-      "title": "RAM 1 · 16 MiB",
-      "gds_label": "RAM 1 / 16 MiB",
-      "category": "ram",
-      "x_um": 6100,
-      "y_um": 2800,
-      "width_um": 5200,
-      "height_um": 1900,
-      "area_mm2": 9.88,
-      "subblocks": [
-        {
-          "label": "Bank 0",
-          "x_um": 6225,
-          "y_um": 2925,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 1",
-          "x_um": 7475,
-          "y_um": 2925,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 2",
-          "x_um": 8725,
-          "y_um": 2925,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 3",
-          "x_um": 9975,
-          "y_um": 2925,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 4",
-          "x_um": 6225,
-          "y_um": 3775,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 5",
-          "x_um": 7475,
-          "y_um": 3775,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 6",
-          "x_um": 8725,
-          "y_um": 3775,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 7",
-          "x_um": 9975,
-          "y_um": 3775,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        }
-      ]
+      "path": "flow/reports/manufacturability.rpt",
+      "sha256": "3aa2f140be897accf2a013581cd64786d2185a605ea0d60b5d164f2db190d91a",
+      "bytes": 155
     },
     {
-      "id": "ram2",
-      "title": "RAM 2 · 16 MiB",
-      "gds_label": "RAM 2 / 16 MiB",
-      "category": "ram",
-      "x_um": 700,
-      "y_um": 700,
-      "width_um": 5200,
-      "height_um": 1900,
-      "area_mm2": 9.88,
-      "subblocks": [
-        {
-          "label": "Bank 0",
-          "x_um": 825,
-          "y_um": 825,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 1",
-          "x_um": 2075,
-          "y_um": 825,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 2",
-          "x_um": 3325,
-          "y_um": 825,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 3",
-          "x_um": 4575,
-          "y_um": 825,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 4",
-          "x_um": 825,
-          "y_um": 1675,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 5",
-          "x_um": 2075,
-          "y_um": 1675,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 6",
-          "x_um": 3325,
-          "y_um": 1675,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 7",
-          "x_um": 4575,
-          "y_um": 1675,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        }
-      ]
+      "path": "flow/reports/synthesis_metrics.json",
+      "sha256": "164e16e89ec54384b32348ae9e7f209c51dfaa0926ea462ae11f3e20477cade9",
+      "bytes": 329
     },
     {
-      "id": "ram3",
-      "title": "RAM 3 · 16 MiB",
-      "gds_label": "RAM 3 / 16 MiB",
-      "category": "ram",
-      "x_um": 6100,
-      "y_um": 700,
-      "width_um": 5200,
-      "height_um": 1900,
-      "area_mm2": 9.88,
-      "subblocks": [
-        {
-          "label": "Bank 0",
-          "x_um": 6225,
-          "y_um": 825,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 1",
-          "x_um": 7475,
-          "y_um": 825,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 2",
-          "x_um": 8725,
-          "y_um": 825,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 3",
-          "x_um": 9975,
-          "y_um": 825,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 4",
-          "x_um": 6225,
-          "y_um": 1675,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 5",
-          "x_um": 7475,
-          "y_um": 1675,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 6",
-          "x_um": 8725,
-          "y_um": 1675,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        },
-        {
-          "label": "Bank 7",
-          "x_um": 9975,
-          "y_um": 1675,
-          "width_um": 1200,
-          "height_um": 800,
-          "area_mm2": 0.96,
-          "fill": "sram",
-          "sub": "2 MiB",
-          "leaf": "THMB_SRAM_BANK",
-          "leaf_count": 1,
-          "leaf_width_um": 1200,
-          "leaf_height_um": 800,
-          "leaf_cols": 1,
-          "leaf_rows": 1,
-          "leaf_gap_x_um": 0,
-          "leaf_gap_y_um": 0
-        }
-      ]
+      "path": "flow/reports/timing_prepnr_metrics.json",
+      "sha256": "5b7a0ab22624ee6be26ce255c7c323e602413a14868b9d80534b8ce6ee142ce7",
+      "bytes": 4465
+    },
+    {
+      "path": "flow/reports/wirelength_metrics.json",
+      "sha256": "4f2e7101965fdbf4e93ad3f989e829bf81763c37fdfba9fa8fa67a7c2a4b9289",
+      "bytes": 166
     }
   ],
-  "fabric": {
-    "x_um": 700,
-    "y_um": 6700,
-    "width_um": 10600,
-    "height_um": 600,
-    "node_centers_um": [
-      [
-        1500,
-        7000
-      ],
-      [
-        2050,
-        7000
-      ],
-      [
-        4100,
-        7000
-      ],
-      [
-        4950,
-        7000
-      ],
-      [
-        7200,
-        7000
-      ],
-      [
-        8800,
-        7000
-      ],
-      [
-        10000,
-        7000
-      ],
-      [
-        10500,
-        7000
-      ]
-    ],
-    "node_size_um": 180
-  },
-  "align_marks_um": [
-    [
-      250,
-      250
-    ],
-    [
-      11750,
-      250
-    ],
-    [
-      250,
-      11750
-    ],
-    [
-      11750,
-      11750
-    ]
-  ],
-  "align_size_um": 120,
-  "area_summary_mm2": {
-    "die": 144.0,
-    "core_boundary": 114.9184,
-    "block_field": 112.36,
-    "blocks": 97.16,
-    "channels_and_halo": 15.2,
-    "ram": 39.52,
-    "cpu_cores": 29.52,
-    "other_logic": 28.12
-  },
-  "pads": {
-    "count": 72,
-    "per_side": 18,
-    "pitch_um": 600,
-    "size_um": 160,
-    "center_offset_um": 300,
-    "power": 21,
-    "ground": 21,
-    "signal": 30,
-    "nets": [
-      {
-        "pin": 1,
-        "side": "bottom",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 900,
-        "y_um": 300
-      },
-      {
-        "pin": 2,
-        "side": "bottom",
-        "net": "VDD_IO",
-        "kind": "power",
-        "x_um": 1500,
-        "y_um": 300
-      },
-      {
-        "pin": 3,
-        "side": "bottom",
-        "net": "UART0_TX",
-        "kind": "signal",
-        "x_um": 2100,
-        "y_um": 300
-      },
-      {
-        "pin": 4,
-        "side": "bottom",
-        "net": "UART0_RX",
-        "kind": "signal",
-        "x_um": 2700,
-        "y_um": 300
-      },
-      {
-        "pin": 5,
-        "side": "bottom",
-        "net": "UART0_CTS_N",
-        "kind": "signal",
-        "x_um": 3300,
-        "y_um": 300
-      },
-      {
-        "pin": 6,
-        "side": "bottom",
-        "net": "UART0_RTS_N",
-        "kind": "signal",
-        "x_um": 3900,
-        "y_um": 300
-      },
-      {
-        "pin": 7,
-        "side": "bottom",
-        "net": "VDD_IO",
-        "kind": "power",
-        "x_um": 4500,
-        "y_um": 300
-      },
-      {
-        "pin": 8,
-        "side": "bottom",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 5100,
-        "y_um": 300
-      },
-      {
-        "pin": 9,
-        "side": "bottom",
-        "net": "GPIO0",
-        "kind": "signal",
-        "x_um": 5700,
-        "y_um": 300
-      },
-      {
-        "pin": 10,
-        "side": "bottom",
-        "net": "GPIO1",
-        "kind": "signal",
-        "x_um": 6300,
-        "y_um": 300
-      },
-      {
-        "pin": 11,
-        "side": "bottom",
-        "net": "GPIO2",
-        "kind": "signal",
-        "x_um": 6900,
-        "y_um": 300
-      },
-      {
-        "pin": 12,
-        "side": "bottom",
-        "net": "GPIO3",
-        "kind": "signal",
-        "x_um": 7500,
-        "y_um": 300
-      },
-      {
-        "pin": 13,
-        "side": "bottom",
-        "net": "GPIO4",
-        "kind": "signal",
-        "x_um": 8100,
-        "y_um": 300
-      },
-      {
-        "pin": 14,
-        "side": "bottom",
-        "net": "GPIO5",
-        "kind": "signal",
-        "x_um": 8700,
-        "y_um": 300
-      },
-      {
-        "pin": 15,
-        "side": "bottom",
-        "net": "GPIO6",
-        "kind": "signal",
-        "x_um": 9300,
-        "y_um": 300
-      },
-      {
-        "pin": 16,
-        "side": "bottom",
-        "net": "GPIO7",
-        "kind": "signal",
-        "x_um": 9900,
-        "y_um": 300
-      },
-      {
-        "pin": 17,
-        "side": "bottom",
-        "net": "VDD_MEM",
-        "kind": "power",
-        "x_um": 10500,
-        "y_um": 300
-      },
-      {
-        "pin": 18,
-        "side": "bottom",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 11100,
-        "y_um": 300
-      },
-      {
-        "pin": 19,
-        "side": "right",
-        "net": "VDD_MEM",
-        "kind": "power",
-        "x_um": 11700,
-        "y_um": 900
-      },
-      {
-        "pin": 20,
-        "side": "right",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 11700,
-        "y_um": 1500
-      },
-      {
-        "pin": 21,
-        "side": "right",
-        "net": "VDD_MEM",
-        "kind": "power",
-        "x_um": 11700,
-        "y_um": 2100
-      },
-      {
-        "pin": 22,
-        "side": "right",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 11700,
-        "y_um": 2700
-      },
-      {
-        "pin": 23,
-        "side": "right",
-        "net": "RAM_BIST0",
-        "kind": "signal",
-        "x_um": 11700,
-        "y_um": 3300
-      },
-      {
-        "pin": 24,
-        "side": "right",
-        "net": "RAM_BIST1",
-        "kind": "signal",
-        "x_um": 11700,
-        "y_um": 3900
-      },
-      {
-        "pin": 25,
-        "side": "right",
-        "net": "RAM_BIST2",
-        "kind": "signal",
-        "x_um": 11700,
-        "y_um": 4500
-      },
-      {
-        "pin": 26,
-        "side": "right",
-        "net": "RAM_BIST3",
-        "kind": "signal",
-        "x_um": 11700,
-        "y_um": 5100
-      },
-      {
-        "pin": 27,
-        "side": "right",
-        "net": "VDD_CORE",
-        "kind": "power",
-        "x_um": 11700,
-        "y_um": 5700
-      },
-      {
-        "pin": 28,
-        "side": "right",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 11700,
-        "y_um": 6300
-      },
-      {
-        "pin": 29,
-        "side": "right",
-        "net": "VDD_CORE",
-        "kind": "power",
-        "x_um": 11700,
-        "y_um": 6900
-      },
-      {
-        "pin": 30,
-        "side": "right",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 11700,
-        "y_um": 7500
-      },
-      {
-        "pin": 31,
-        "side": "right",
-        "net": "SCAN_EN",
-        "kind": "signal",
-        "x_um": 11700,
-        "y_um": 8100
-      },
-      {
-        "pin": 32,
-        "side": "right",
-        "net": "SCAN_IN",
-        "kind": "signal",
-        "x_um": 11700,
-        "y_um": 8700
-      },
-      {
-        "pin": 33,
-        "side": "right",
-        "net": "SCAN_OUT",
-        "kind": "signal",
-        "x_um": 11700,
-        "y_um": 9300
-      },
-      {
-        "pin": 34,
-        "side": "right",
-        "net": "SCAN_CLK",
-        "kind": "signal",
-        "x_um": 11700,
-        "y_um": 9900
-      },
-      {
-        "pin": 35,
-        "side": "right",
-        "net": "VDD_IO",
-        "kind": "power",
-        "x_um": 11700,
-        "y_um": 10500
-      },
-      {
-        "pin": 36,
-        "side": "right",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 11700,
-        "y_um": 11100
-      },
-      {
-        "pin": 37,
-        "side": "top",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 11100,
-        "y_um": 11700
-      },
-      {
-        "pin": 38,
-        "side": "top",
-        "net": "VDD_MEM",
-        "kind": "power",
-        "x_um": 10500,
-        "y_um": 11700
-      },
-      {
-        "pin": 39,
-        "side": "top",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 9900,
-        "y_um": 11700
-      },
-      {
-        "pin": 40,
-        "side": "top",
-        "net": "VDD_IO",
-        "kind": "power",
-        "x_um": 9300,
-        "y_um": 11700
-      },
-      {
-        "pin": 41,
-        "side": "top",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 8700,
-        "y_um": 11700
-      },
-      {
-        "pin": 42,
-        "side": "top",
-        "net": "VDD_CORE",
-        "kind": "power",
-        "x_um": 8100,
-        "y_um": 11700
-      },
-      {
-        "pin": 43,
-        "side": "top",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 7500,
-        "y_um": 11700
-      },
-      {
-        "pin": 44,
-        "side": "top",
-        "net": "VDD_CORE",
-        "kind": "power",
-        "x_um": 6900,
-        "y_um": 11700
-      },
-      {
-        "pin": 45,
-        "side": "top",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 6300,
-        "y_um": 11700
-      },
-      {
-        "pin": 46,
-        "side": "top",
-        "net": "VDD_PLL",
-        "kind": "power",
-        "x_um": 5700,
-        "y_um": 11700
-      },
-      {
-        "pin": 47,
-        "side": "top",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 5100,
-        "y_um": 11700
-      },
-      {
-        "pin": 48,
-        "side": "top",
-        "net": "VDD_MEM",
-        "kind": "power",
-        "x_um": 4500,
-        "y_um": 11700
-      },
-      {
-        "pin": 49,
-        "side": "top",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 3900,
-        "y_um": 11700
-      },
-      {
-        "pin": 50,
-        "side": "top",
-        "net": "VDD_IO",
-        "kind": "power",
-        "x_um": 3300,
-        "y_um": 11700
-      },
-      {
-        "pin": 51,
-        "side": "top",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 2700,
-        "y_um": 11700
-      },
-      {
-        "pin": 52,
-        "side": "top",
-        "net": "VDD_CORE",
-        "kind": "power",
-        "x_um": 2100,
-        "y_um": 11700
-      },
-      {
-        "pin": 53,
-        "side": "top",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 1500,
-        "y_um": 11700
-      },
-      {
-        "pin": 54,
-        "side": "top",
-        "net": "VDD_CORE",
-        "kind": "power",
-        "x_um": 900,
-        "y_um": 11700
-      },
-      {
-        "pin": 55,
-        "side": "left",
-        "net": "VDD_IO",
-        "kind": "power",
-        "x_um": 300,
-        "y_um": 11100
-      },
-      {
-        "pin": 56,
-        "side": "left",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 300,
-        "y_um": 10500
-      },
-      {
-        "pin": 57,
-        "side": "left",
-        "net": "VDD_CORE",
-        "kind": "power",
-        "x_um": 300,
-        "y_um": 9900
-      },
-      {
-        "pin": 58,
-        "side": "left",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 300,
-        "y_um": 9300
-      },
-      {
-        "pin": 59,
-        "side": "left",
-        "net": "JTAG_TRST_N",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 8700
-      },
-      {
-        "pin": 60,
-        "side": "left",
-        "net": "JTAG_TDO",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 8100
-      },
-      {
-        "pin": 61,
-        "side": "left",
-        "net": "JTAG_TDI",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 7500
-      },
-      {
-        "pin": 62,
-        "side": "left",
-        "net": "JTAG_TCK",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 6900
-      },
-      {
-        "pin": 63,
-        "side": "left",
-        "net": "JTAG_TMS",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 6300
-      },
-      {
-        "pin": 64,
-        "side": "left",
-        "net": "TEST_MODE",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 5700
-      },
-      {
-        "pin": 65,
-        "side": "left",
-        "net": "RESET_N",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 5100
-      },
-      {
-        "pin": 66,
-        "side": "left",
-        "net": "PLL_LOCK",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 4500
-      },
-      {
-        "pin": 67,
-        "side": "left",
-        "net": "CLK_REF_N",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 3900
-      },
-      {
-        "pin": 68,
-        "side": "left",
-        "net": "CLK_REF_P",
-        "kind": "signal",
-        "x_um": 300,
-        "y_um": 3300
-      },
-      {
-        "pin": 69,
-        "side": "left",
-        "net": "VDD_CORE",
-        "kind": "power",
-        "x_um": 300,
-        "y_um": 2700
-      },
-      {
-        "pin": 70,
-        "side": "left",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 300,
-        "y_um": 2100
-      },
-      {
-        "pin": 71,
-        "side": "left",
-        "net": "VDD_CORE",
-        "kind": "power",
-        "x_um": 300,
-        "y_um": 1500
-      },
-      {
-        "pin": 72,
-        "side": "left",
-        "net": "VSS",
-        "kind": "ground",
-        "x_um": 300,
-        "y_um": 900
-      }
+  "signoff": {
+    "timing": {
+      "status": "PRE-PNR ONLY; POST-ROUTE TIMING NOT RUN",
+      "prepnr_setup_worst_slack_ns": {
+        "nom_ss_100C_1v60": 65.40215665269525,
+        "nom_tt_025C_1v80": 72.24388047827077,
+        "nom_ff_n40C_1v95": 74.95610744250239
+      },
+      "prepnr_hold_worst_slack_ns": {
+        "nom_ss_100C_1v60": 0.6822573810126766,
+        "nom_tt_025C_1v80": 0.21685330533942904,
+        "nom_ff_n40C_1v95": 0.05323761027151726
+      },
+      "prepnr_setup_violations": 0,
+      "prepnr_hold_violations": 0,
+      "prepnr_max_slew_violations": 11771,
+      "prepnr_max_cap_violations": 323,
+      "postroute": "Not run: OpenROAD.STAPostPNR hung in clock-skew reporting; finishing runs skipped it and set RUN_MCSTA=false. Final metrics timing fields are carried from the pre-PnR STA, not post-route STA."
+    },
+    "drc": {
+      "status": "open-source tool checks clean; not foundry-qualified",
+      "magic_drc_errors": 0,
+      "klayout_drc_errors": 0,
+      "klayout_rules_checked": 257,
+      "detailed_route_drc_errors": 0,
+      "xor_differences": 0,
+      "magic_illegal_overlap_count": 0,
+      "disconnected_pins": 0,
+      "critical_disconnected_pins": 0
+    },
+    "lvs": {
+      "status": "PASS (Netgen; DEF/LEF-extracted layout vs synthesized netlist)",
+      "result": "Circuits match uniquely",
+      "devices": 72385,
+      "nets": 72486,
+      "device_differences": 0,
+      "net_differences": 0,
+      "unmatched_devices": 0,
+      "unmatched_nets": 0,
+      "unmatched_pins": 0,
+      "lvs_errors": 0,
+      "extraction": "Magic SPICE extraction from routed DEF/LEF (MAGIC_EXT_USE_GDS=false), not direct GDS extraction; GDS integrity is checked separately by Magic/KLayout DRC and KLayout-vs-Magic XOR (0 differences)."
+    },
+    "antenna": {
+      "status": "FAILED (open-source antenna check)",
+      "violating_nets": 1158,
+      "violating_pins": 2844,
+      "antenna_diode_count": 0,
+      "repair": "DRT jumper-only antenna repair ran; diode-insertion repair disabled (RUN_ANTENNA_REPAIR=false)"
+    },
+    "skipped_or_disabled": [
+      "OpenROAD.STAPostPNR (hung) / RUN_MCSTA=false: no post-route timing signoff",
+      "RUN_POST_CTS_RESIZER_TIMING=false (OpenROAD repair_timing crash)",
+      "RUN_ANTENNA_REPAIR=false (OpenROAD repair_antennas heap-underflow error)",
+      "RUN_IRDROP_REPORT=false: no IR-drop analysis",
+      "ERROR_ON_* gates disabled so reports are archived even when checks flag violations"
     ]
   },
-  "layers": [
-    {
-      "layer": 0,
-      "datatype": 0,
-      "name": "DIE OUTLINE"
-    },
-    {
-      "layer": 10,
-      "datatype": 0,
-      "name": "CORE BOUNDARY"
-    },
-    {
-      "layer": 20,
-      "datatype": 0,
-      "name": "BLOCK OUTLINE"
-    },
-    {
-      "layer": 21,
-      "datatype": 0,
-      "name": "STD-CELL FILL"
-    },
-    {
-      "layer": 22,
-      "datatype": 0,
-      "name": "SRAM / RF ARRAY"
-    },
-    {
-      "layer": 23,
-      "datatype": 0,
-      "name": "MACRO DETAIL"
-    },
-    {
-      "layer": 24,
-      "datatype": 0,
-      "name": "POWER GRID / RING"
-    },
-    {
-      "layer": 25,
-      "datatype": 0,
-      "name": "INTERCONNECT"
-    },
-    {
-      "layer": 30,
-      "datatype": 0,
-      "name": "PORT / PIN"
-    },
-    {
-      "layer": 40,
-      "datatype": 0,
-      "name": "SEAL RING"
-    },
-    {
-      "layer": 41,
-      "datatype": 0,
-      "name": "PAD OPENING"
-    },
-    {
-      "layer": 42,
-      "datatype": 0,
-      "name": "PAD METAL"
-    },
-    {
-      "layer": 50,
-      "datatype": 0,
-      "name": "ALIGNMENT MARK"
-    },
-    {
-      "layer": 60,
-      "datatype": 0,
-      "name": "TEXT LABEL"
-    }
-  ],
-  "gds": {
-    "library": "THINGMABOB_THMB1000",
-    "top_cell": "THINGMABOB_DIE",
-    "version": 600,
-    "user_unit_um": 1.0,
-    "database_unit_nm": 1,
-    "database_unit_per_user_unit": 1000,
-    "database_unit_in_m": 1e-09,
-    "structures": [
-      "THMB_STD_TILE",
-      "THMB_RF_MACRO",
-      "THMB_RF_SMALL",
-      "THMB_SRAM_BANK",
-      "THMB_FABRIC_NODE",
-      "THMB_PAD_SIG",
-      "THMB_PAD_PWR",
-      "THMB_ALIGN",
-      "THINGMABOB_DIE"
-    ],
-    "structure_count": 9,
-    "counts": {
-      "std_tile_refs": 16676,
-      "rf_macro_refs": 8,
-      "rf_small_refs": 4,
-      "sram_bank_refs": 32,
-      "fabric_node_refs": 8,
-      "signal_pad_refs": 30,
-      "power_pad_refs": 42,
-      "align_refs": 4,
-      "total_srefs": 16804
-    },
-    "top_boundaries": 485,
-    "top_texts": 229,
-    "ports": 25,
-    "bus_segments": 7,
-    "port_rects_um": [
-      [
-        2000.0,
-        7485,
-        100,
-        30
-      ],
-      [
-        2000.0,
-        7285,
-        100,
-        30
-      ],
-      [
-        4900.0,
-        7485,
-        100,
-        30
-      ],
-      [
-        4900.0,
-        7285,
-        100,
-        30
-      ],
-      [
-        7150.0,
-        7485,
-        100,
-        30
-      ],
-      [
-        7150.0,
-        7285,
-        100,
-        30
-      ],
-      [
-        8750.0,
-        7485,
-        100,
-        30
-      ],
-      [
-        8750.0,
-        7285,
-        100,
-        30
-      ],
-      [
-        10450.0,
-        7485,
-        100,
-        30
-      ],
-      [
-        10450.0,
-        7285,
-        100,
-        30
-      ],
-      [
-        1450.0,
-        6685,
-        100,
-        30
-      ],
-      [
-        1450.0,
-        6485,
-        100,
-        30
-      ],
-      [
-        4050.0,
-        6685,
-        100,
-        30
-      ],
-      [
-        4050.0,
-        6485,
-        100,
-        30
-      ],
-      [
-        7150.0,
-        6685,
-        100,
-        30
-      ],
-      [
-        7150.0,
-        6485,
-        100,
-        30
-      ],
-      [
-        9950.0,
-        6685,
-        100,
-        30
-      ],
-      [
-        9950.0,
-        6485,
-        100,
-        30
-      ],
-      [
-        7150,
-        4885,
-        100,
-        30
-      ],
-      [
-        3250,
-        4685,
-        100,
-        30
-      ],
-      [
-        7150,
-        4685,
-        100,
-        30
-      ],
-      [
-        5885,
-        3700,
-        30,
-        100
-      ],
-      [
-        6085,
-        3700,
-        30,
-        100
-      ],
-      [
-        5885,
-        1600,
-        30,
-        100
-      ],
-      [
-        6085,
-        1600,
-        30,
-        100
-      ]
-    ],
-    "layer25_rects_um": [
-      [
-        730,
-        6774,
-        10540,
-        12
-      ],
-      [
-        730,
-        6854,
-        10540,
-        12
-      ],
-      [
-        730,
-        7134,
-        10540,
-        12
-      ],
-      [
-        730,
-        7214,
-        10540,
-        12
-      ],
-      [
-        760,
-        6994,
-        10480,
-        12
-      ],
-      [
-        2028.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        2060.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        4928.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        4960.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        7178.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        7210.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        8778.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        8810.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        10478.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        10510.0,
-        7300,
-        12,
-        200
-      ],
-      [
-        1478.0,
-        6500,
-        12,
-        200
-      ],
-      [
-        1510.0,
-        6500,
-        12,
-        200
-      ],
-      [
-        4078.0,
-        6500,
-        12,
-        200
-      ],
-      [
-        4110.0,
-        6500,
-        12,
-        200
-      ],
-      [
-        7178.0,
-        6500,
-        12,
-        200
-      ],
-      [
-        7210.0,
-        6500,
-        12,
-        200
-      ],
-      [
-        9978.0,
-        6500,
-        12,
-        200
-      ],
-      [
-        10010.0,
-        6500,
-        12,
-        200
-      ],
-      [
-        7191,
-        4800,
-        18,
-        100
-      ],
-      [
-        3300,
-        4791,
-        3900,
-        18
-      ],
-      [
-        3291,
-        4700,
-        18,
-        100
-      ],
-      [
-        7191,
-        4700,
-        18,
-        100
-      ],
-      [
-        5991,
-        1650,
-        18,
-        3150
-      ],
-      [
-        5900,
-        3741,
-        200,
-        18
-      ],
-      [
-        5900,
-        1641,
-        200,
-        18
-      ]
-    ],
-    "memory_bus_rects_um": [
-      [
-        7191,
-        4800,
-        18,
-        100
-      ],
-      [
-        3300,
-        4791,
-        3900,
-        18
-      ],
-      [
-        3291,
-        4700,
-        18,
-        100
-      ],
-      [
-        7191,
-        4700,
-        18,
-        100
-      ],
-      [
-        5991,
-        1650,
-        18,
-        3150
-      ],
-      [
-        5900,
-        3741,
-        200,
-        18
-      ],
-      [
-        5900,
-        1641,
-        200,
-        18
-      ]
-    ],
-    "layer20_blocks": 56
-  },
-  "files": {
-    "gds": "thingmabob.gds",
-    "svg": "thingmabob.svg",
-    "manifest": "thingmabob.die.json",
-    "generator": "tools/gen_die.py",
-    "checker": "tests/die_check.py"
-  }
+  "limits": [
+    "Real Sky130A standard-cell core GDSII, but a pre-tapeout open-source flow result; not foundry-qualified signoff, not taped out and not fabricated silicon.",
+    "No SRAM macros or memory-compiler blocks: the RTL register files synthesize into standard-cell flip-flops. No FPGA fabric or bitstream in the GDS.",
+    "Core-only layout: no padframe, IO ring, analog blocks, MMU, caches, 64 MiB RAM or SoC peripherals.",
+    "Uses the 2-strand E-core RTL configuration (NUM_STRANDS=2) at a 100 ns (10 MHz) clock, not the full 4-strand P-core or 2P+2E SoC cluster.",
+    "Post-route timing was not run: OpenROAD.STAPostPNR hung and RUN_MCSTA=false. Timing numbers here are pre-PnR (post-synthesis, pre-PnR STA) only; pre-PnR max-slew and max-cap violations remain (11771 and 323 across corners as reported).",
+    "Antenna check failed: 1158 violating nets / 2844 violating pins, 0 antenna diodes. Antenna repair was not completed.",
+    "OpenROAD post-CTS resizer and antenna-repair steps were disabled after tool errors; ERROR_ON_* gates were disabled to archive reports.",
+    "No IR-drop, EM, thermal, density, DFM, package, ESD or reliability signoff was performed.",
+    "The die-shot PNG is a stylized deterministic optical rasterization of the real GDSII geometry, not a micrograph.",
+    "LVS compares the synthesized netlist with Magic SPICE extracted from the routed DEF/LEF (MAGIC_EXT_USE_GDS=false), not from a direct GDS extraction. GDS integrity is independently checked by Magic DRC, KLayout DRC and KLayout-vs-Magic XOR (0 differences)."
+  ]
 }
