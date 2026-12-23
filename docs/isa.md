@@ -2,13 +2,21 @@
 
 T2M is the instruction set of the **Kestrel T2M** CPU. **T2M ISA v2.0** uses the
 openly published SPARC V9 instruction encodings and semantics from *The SPARC
-Architecture Manual, Version 9* (SPARC International, 1994) for its base integer
-subset, and adds T2M mobile extensions in the V9 IMPDEP1 opcode and in
-implementation-dependent ASRs 16–31.
+Architecture Manual, Version 9* (SPARC International, 1994) for the complete V9
+instruction set (integer, floating-point and privileged), and adds T2M mobile
+extensions in the V9 IMPDEP1 opcode and in implementation-dependent ASRs
+16–31.
 
-It is **not** a complete SPARC V9 implementation: there is no floating point,
-no VIS, no BPr/MOVr or tagged arithmetic, no V9 MMU, and no RED/error-state
-machine. See section 8 for the exact omissions. Section and appendix references
+The emulator implements every SPARC V9 instruction in Appendix A of the
+manual: the integer unit, the full floating-point unit (single, double and quad
+precision; FPop1/FPop2; FSR and FPRS; FP loads/stores/branches; FMOVcc/FMOVr),
+and the remaining V9 instructions (BPr, MOVr, MULScc, TADDcc/TSUBcc and TV
+variants, tagged add/sub, deprecated LDD/STD and 32-bit multiply/divide,
+ILLTRAP and SIR). It is **not** a complete SPARC V9 implementation in the areas
+outside the instruction set: VIS is not implemented, IMPDEP2 traps
+`illegal_instruction`, the V9 MMU is replaced by the T2M Micro-MMU, RED_state
+and error_state are simplified, and only the V9 traps listed in section 5 are
+raised. See section 8 for the exact omissions. Section and appendix references
 below (for example Appendix A, A.9, A.49, Table 43, Figure 9, §5.2.1, §7.5.2)
 point into the SPARC V9 manual.
 
@@ -18,12 +26,13 @@ point into the SPARC V9 manual.
 | --- | --- |
 | Instruction encodings | Standard V9 32-bit formats 1, 2 and 3; instructions are always big-endian |
 | Data endianness | Controlled by `PSTATE.CLE` (bit 9) and `PSTATE.TLE` (bit 8); the Thingmabob platform runs with little-endian data (`CLE = 1`) |
-| Control flow | Delayed branches and jumps (`PC`/`nPC`), annul bit, `Bicc`/`BPcc`, `CALL`, `JMPL`, `RETURN`, `Tcc`, `DONE`/`RETRY` |
+| Control flow | Delayed branches and jumps (`PC`/`nPC`), annul bit, `Bicc`/`BPcc`/`BPr`, `FBfcc`/`FBPfcc`, `CALL`, `JMPL`, `RETURN`, `Tcc`, `DONE`/`RETRY`, `SIR` |
 | Registers | 32 integer registers per window, `%g0` hard-wired to zero, alternate globals (`PSTATE.AG`), 8 register windows with `CWP`, `CANSAVE`/`CANRESTORE`/`CLEANWIN`/`OTHERWIN`/`WSTATE`, `SAVE`/`RESTORE`/`SAVED`/`RESTORED`, spill/fill/clean_window traps |
-| Integer unit | 64-bit `add/sub/and/or/xor/andn/orn/xnor`, shifts (`sll/srl/sra` and `*x`), `mulx`, `udivx`/`sdivx`, deprecated 32-bit multiply/divide, `popc`, `movcc`, `addc/subc` |
-| Load/store | Word/halfword/byte signed/unsigned and extended loads/stores, alternate-space (ASI) forms, `SWAP`, `LDSTUB`, `CASA`/`CASXA` |
-| System | `RD`/`WR` state registers (ASR), `RDPR`/`WRPR`, `SAVE`/`RESTORE`, `MEMBAR`/`STBAR`, trap model with `TT`/`TSTATE`/`TPC`/`TNPC`/`TBA` |
-| Mobile extensions (T2M) | Packed integer SIMD and CRC32C in `IMPDEP1` (op=2, op3=0x36); `wfi` and `hint n` in `IMPDEP1` with i=1; ASRs 16–31 for the Micro-MMU and SoC (section 4) |
+| Integer unit | 64-bit `add/sub/and/or/xor/andn/orn/xnor`, shifts (`sll/srl/sra` and `*x`), `mulx`, `udivx`/`sdivx`, deprecated 32-bit multiply/divide, `popc`, `movcc`, `movr`, `mulscc`, `addc/subc`, tagged add/sub (`taddcc`/`tsubcc`/`taddcctv`/`tsubcctv`) |
+| Floating point | Full FPU: 64 × 32-bit `f` registers, single/double/quad precision, FPop1/FPop2 (`FADD`/`FSUB`/`FMUL`/`FDIV`/`FSQRT`, `FMOV`/`FNEG`/`FABS`, `FsMULd`/`FdMULq`, `FCMP`/`FCMPE`, conversions, `FMOVcc`/`FMOVr`), FSR and FPRS, `FBfcc`/`FBPfcc`, `fp_disabled` / `fp_exception_ieee_754` / `fp_exception_other` traps (section 3.1) |
+| Load/store | Word/halfword/byte signed/unsigned and extended loads/stores, alternate-space (ASI) forms, `SWAP`, `LDSTUB`, `CASA`/`CASXA`, deprecated `LDD`/`STD`, floating-point loads/stores (`LDF`/`LDDF`/`LDQF`, `STF`/`STDF`/`STQF`, `LDFSR`/`LDXFSR`/`STFSR`/`STXFSR`) and their `*A` forms |
+| System | `RD`/`WR` state registers (ASR), `RDPR`/`WRPR`, `SAVE`/`RESTORE`, `MEMBAR`/`STBAR`, `ILLTRAP`, `SIR`, trap model with `TT`/`TSTATE`/`TPC`/`TNPC`/`TBA` |
+| Mobile extensions (T2M) | Packed integer SIMD and CRC32C in `IMPDEP1` (op=2, op3=0x36); `wfi` and `hint n` in `IMPDEP1` with i=1; ASRs 16–31 for the Micro-MMU and SoC (section 3.2) |
 | Memory management | T2M Micro-MMU (section 6) instead of the SPARC V9 MMU; a few V9 MMU ASRs are omitted |
 | Memory model | Sequential model; `MEMBAR` and `STBAR` decode and retire without extra ordering logic |
 
@@ -63,11 +72,15 @@ RTL prototype implements `NUM_STRANDS` strands.
   The `*cc` ALU operations and `Tcc`/`Bicc`/`MOVcc` use them.
 - **Other state registers:** `Y` (multiply/divide high bits), `ASI`, `CCR`,
   `TICK` (read-only in the reference model: returns the simulated `mtime`),
-  `FPRS` (stored, no FPU).
+  `FPRS` (bit 2 `FEF` enables the FPU together with `PSTATE.PEF`; bits 1 `DU`
+  and 0 `DL` are sticky dirty bits for `f32`–`f63`/`f0`–`f31`, set when an FP
+  register is written and cleared by `WR %fprs`), and `FSR` (floating-point
+  status register, section 2.1).
 - **Privileged state:** `PSTATE`, `TL` (0..2), `PIL`, `TPC`, `TNPC`, `TSTATE`,
   `TT`, `TBA`, `CWP`, `CANSAVE`, `CANRESTORE`, `CLEANWIN`, `OTHERWIN`, `WSTATE`,
   and `%gl` (read-only model state). Reset enters the reference model with
-  `PSTATE = 0x004` (`PRIV = 1`, big-endian data, `AG = 0`, `IE = 0`).
+  `PSTATE = 0x014` (`PRIV = 1`, `PEF = 1` because an FPU is present,
+  big-endian data, `AG = 0`, `IE = 0`).
 
 ### PSTATE bits
 
@@ -77,19 +90,56 @@ RTL prototype implements `NUM_STRANDS` strands.
 | 1 | IE | Interrupt enable |
 | 2 | PRIV | Privileged mode when 1 |
 | 3 | AM | Address mask (stored; no 32-bit address masking in the model) |
-| 4 | PEF | FP enable (stored; any FP opcode still traps `fp_disabled`) |
-| 5 | RED | Stored as 0; reduced mode is not implemented |
+| 4 | PEF | FP enable: with `FPRS.FEF = 1` allows FP instructions; set at reset and on every trap entry (FPU present) |
+| 5 | RED | Reduced state: cleared at reset and normal trap entry; set by `SIR` trap entry, which vectors to `RSTVaddr + 0x80` |
 | 7:6 | MM | Stored, no effect on address translation |
 | 8 | TLE | Trap little-endian: copied into `CLE` on trap entry |
 | 9 | CLE | Current data endianness: 1 = little-endian, 0 = big-endian |
 | 11:10 | PID | Stored |
 
+### 2.1 Floating-point unit state
+
+- **FP registers:** 64 × 32-bit registers `f0`–`f63`. Single precision uses
+  `f[n]`. Double precision uses an aligned pair `f[n]` (most significant word)
+  and `f[n+1]` (least significant word), encoded in a 5-bit instruction field
+  as `b4 b3 b2 b1 b5` (V9 Table 7). Quad precision uses an aligned quadruple
+  `f[n]`–`f[n+3]` (`f[n]` = bits 127:96), encoded as `b4 b3 b2 0 b5`; a quad
+  field with bit 1 set is misaligned and traps `fp_exception_other` with
+  `ftt = 6` (`invalid_fp_register`).
+- **FPRS:** bit 2 `FEF`, bit 1 `DU`, bit 0 `DL`. Reset value 0 (FPU disabled).
+  `FEF = 1` and `PSTATE.PEF = 1` are both required to execute any FP
+  instruction (FP op, FP load/store, `FBfcc`/`FBPfcc`, `FMOVcc`/`FMOVr`).
+  `DU`/`DL` are set when an upper/lower FP register is written; `WR %fprs`
+  writes all three bits (software clears the dirty bits).
+- **FSR** (64 bits; layout in V9 Figure 11):
+
+  | Bits | Field | Notes |
+  | --- | --- | --- |
+  | 31:30 | RD | Rounding direction: 0 nearest-even, 1 zero, 2 +∞, 3 −∞ |
+  | 27:23 | TEM | Trap enable mask: bit 27 NV, 26 OF, 25 UF, 24 DZ, 23 NX |
+  | 19:17 | ver | Read-only, reads 1 (registered FPU implementation) |
+  | 16:14 | ftt | Trap type: 0 none, 1 IEEE_754_exception, 3 unimplemented_FPop, 6 invalid_fp_register |
+  | 13 | qne | Reads 0 (no floating-point queue) |
+  | 11:10 | fcc0 | Compare result: 0 equal, 1 less, 2 greater, 3 unordered |
+  | 37:36, 35:34, 33:32 | fcc3, fcc2, fcc1 | Upper 32 bits of the FSR |
+  | 9:5 | aexc | Accrued exception flags, same bit order as cexc |
+  | 4:0 | cexc | Current exceptions: bit 4 NV, 3 OF, 2 UF, 1 DZ, 0 NX |
+
+  Reset value `0x0000000000020000` (`ver = 1`). Reserved bits (63:38, 29:28,
+  21:20, 12) and `NS` (bit 22) read 0 and ignore writes. `LDFSR`/`STFSR`
+  access the lower 32 bits; `LDXFSR`/`STXFSR` access all 64 bits. `LDFSR` and
+  `LDXFSR` write only the writable fields (cexc, aexc, fcc0–fcc3, TEM, RD) and
+  leave `ftt` and `ver` unchanged; `STFSR`/`STXFSR` zero `ftt` after the store
+  completes.
+
 ## 3. Instructions
 
-The emulator decodes the following V9 instructions. Unless noted, encodings
-and architectural behavior follow the corresponding entry in SPARC V9
-Appendix A. Unlisted opcodes trap with `illegal_instruction` (0x010); FP
-opcodes trap with `fp_disabled` (0x020).
+The emulator decodes all SPARC V9 instructions in Appendix A (integer,
+floating-point and privileged). Unless noted, encodings and architectural
+behavior follow the corresponding entry in SPARC V9 Appendix A. Reserved
+non-FPop opcodes trap with `illegal_instruction` (0x010); reserved FPop `opf`
+encodings trap `fp_exception_other` with `ftt = 3` (`unimplemented_FPop`, V9
+§6.3.11); FP instructions with the FPU disabled trap `fp_disabled` (0x020).
 
 ### Format 1 and 2
 
@@ -98,6 +148,8 @@ opcodes trap with `fp_disabled` (0x020).
 | `CALL disp30` | A.8. `%o7 ← PC` (address of the CALL itself); target = `PC + 4 × sext(disp30)`; delay-slot branch |
 | `SETHI imm22, rd` | `rd ← zero_extend(imm22 << 10)` into 64 bits |
 | `Bicc`, `BPcc` | A.6/A.7. All 16 integer conditions, icc or xcc, annul bit. `Bicc`: target = `PC + 4 × sext(disp22)`; `BPcc`: target = `PC + 4 × sext(disp19)` |
+| `FBfcc`, `FBPfcc` | A.4/A.5. Floating-point branches on fcc0–fcc3 (2-bit cc field) with all 16 floating-point conditions and annul bit; `FBPfcc` adds prediction and uses disp19 |
+| `BPr` | A.3. Branch on integer register contents with prediction: `brz`, `brlez`, `brlz`, `brnz`, `brgz`, `brgez` (rcond in bits 28:25), 16-bit word displacement (d16hi:d16lo); reserved rcond 0 and 4 trap `illegal_instruction` |
 
 Integer condition codes used by `Bicc`, `Tcc`, `MOVcc` (SPARC V9 Figure 9):
 
@@ -116,11 +168,11 @@ Integer condition codes used by `Bicc`, `Tcc`, `MOVcc` (SPARC V9 Figure 9):
 
 | Group | Instructions |
 | --- | --- |
-| Arithmetic/logic | `ADD`, `AND`, `OR`, `XOR`, `SUB`, `ANDN`, `ORN`, `XNOR`, `ADDC`, `SUBC`, and their `ADDCC`, `ANDCC`, `ORCC`, `XORCC`, `SUBCC`, `ANDNCC`, `ORNCC`, `XNORCC`, `ADDC CC`, `SUBC CC` forms |
-| Multiply/divide | `MULX` (64-bit low product), `UDIVX` (64-bit unsigned divide), `SDIVX` (64-bit signed divide), deprecated `UMUL`/`SMUL` (32-bit, high word to `Y`), `UDIV`/`SDIV` (64÷32 with `Y`, overflow sets `icc`/`xcc`), and `*CC` variants |
+| Arithmetic/logic | `ADD`, `AND`, `OR`, `XOR`, `SUB`, `ANDN`, `ORN`, `XNOR`, `ADDC`, `SUBC`, and their `ADDCC`, `ANDCC`, `ORCC`, `XORCC`, `SUBCC`, `ANDNCC`, `ORNCC`, `XNORCC`, `ADDC CC`, `SUBC CC` forms; tagged add/sub `TADDcc`, `TSUBcc`, `TADDccTV`, `TSUBccTV` (tag overflow traps `tag_overflow`, TT 0x023) |
+| Multiply/divide | `MULX` (64-bit low product), `UDIVX` (64-bit unsigned divide), `SDIVX` (64-bit signed divide), deprecated `UMUL`/`SMUL` (32-bit, high word to `Y`), `UDIV`/`SDIV` (64÷32 with `Y`, overflow sets `icc`/`xcc`), `MULScc` (multiply step), and `*CC` variants |
 | Shifts | `SLL`, `SRL`, `SRA` (32-bit, low 32 result zero/sign-extended) and `SLLX`, `SRLX`, `SRAX` (64-bit); register or immediate count (A.49) |
-| Misc | `POPC` (A.41), `MOVcc`, `RD`/`WR` (state registers, op3 0x28/0x30), `RDPR`/`WRPR` (op3 0x2A/0x32), `JMPL` (A.24), `RETURN` (op3 0x39, A.45), `Tcc` (op3 0x3A), `SAVE`/`RESTORE` (A.46), `SAVED`/`RESTORED` (op3 0x31, A.47), `FLUSHW` (no-op), `FLUSH` (no-op, no caches), `MEMBAR`/`STBAR` (sequential model, no-op), `DONE`/`RETRY` (A.11) |
-| T2M mobile | `IMPDEP1` (op3 0x36), see section 3.1 |
+| Misc | `POPC` (A.41), `MOVcc`, `MOVr`, `RD`/`WR` (state registers, op3 0x28/0x30), `RDPR`/`WRPR` (op3 0x2A/0x32), `JMPL` (A.24), `RETURN` (op3 0x39, A.45), `Tcc` (op3 0x3A), `SAVE`/`RESTORE` (A.46), `SAVED`/`RESTORED` (op3 0x31, A.47), `FLUSHW` (no-op), `FLUSH` (no-op, no caches), `MEMBAR`/`STBAR` (sequential model, no-op), `DONE`/`RETRY` (A.11), `ILLTRAP` (traps `illegal_instruction`), `SIR` (A.50) |
+| T2M mobile | `IMPDEP1` (op3 0x36), see section 3.2; `IMPDEP2` (op3 0x37) traps `illegal_instruction` |
 
 `WRPR` writes `rs1 xor operand` into the selected privileged register
 (including `PSTATE` and `TL`). `RDPR`/`WRPR` of `TPC`/`TNPC`/`TSTATE`/`TT`
@@ -130,12 +182,22 @@ requires `TL > 0`; otherwise it traps `illegal_instruction`. `SAVE` and
 `SDIVX` traps `division_by_zero` (0x028) for a zero divisor; `INT64_MIN / -1`
 returns `INT64_MIN` without trapping.
 
+`SIR` (op=2, op3=0x30, rd=15, rs1=0, i=1) executes only in privileged mode:
+it raises `software_initiated_reset` (TT 0x004), saves `TSTATE`/`TPC`/`TNPC`,
+increments `TL`, sets `TT = 0x004`, `PSTATE = RED|PRIV|AG|PEF` with `IE = 0`,
+`AM = 0`, `MM = 00`, `CLE ← TLE`, and transfers control to the RED_state
+vector `(TBA & ~0x7FFF) | 0x80`. With `TL = MAXTL` the processor enters
+`error_state` (the emulator halts with exit code 5). In user mode
+`SIR_enable = 0` (fixed implementation choice), so `SIR` acts as a NOP.
+
 ### Format 3, op = 3 (loads, stores, atomics)
 
 | Group | Instructions |
 | --- | --- |
-| Loads | `LDUW` (0x00), `LDUB` (0x01), `LDUH` (0x02), `LDSW` (0x08), `LDSB` (0x09), `LDSH` (0x0A), `LDX` (0x0B), plus every `*A` alternate-space form (op3 + 0x10): `LDUWA`, `LDUBA`, `LDUHA`, `LDSWA`, `LDSBA`, `LDSHA`, `LDXA` |
-| Stores | `STW` (0x04), `STB` (0x05), `STH` (0x06), `STX` (0x0E), plus `STWA`, `STBA`, `STHA`, `STXA` |
+| Loads | `LDUW` (0x00), `LDUB` (0x01), `LDUH` (0x02), `LDSW` (0x08), `LDSB` (0x09), `LDSH` (0x0A), `LDX` (0x0B), `LDF` (0x20), `LDQF` (0x22), `LDDF` (0x23), plus every `*A` alternate-space form (op3 + 0x10): `LDUWA`, `LDUBA`, `LDUHA`, `LDSWA`, `LDSBA`, `LDSHA`, `LDXA`, `LDFA`, `LDQFA`, `LDDFA` |
+| Stores | `STW` (0x04), `STB` (0x05), `STH` (0x06), `STX` (0x0E), `STF` (0x24), `STQF` (0x26), `STDF` (0x27), plus `STWA`, `STBA`, `STHA`, `STXA`, `STFA`, `STQFA`, `STDFA` |
+| FP state | `LDFSR` (0x21, rd=0), `LDXFSR` (0x21, rd=1), `STFSR` (0x25, rd=0), `STXFSR` (0x25, rd=1); `rd = 2..31` traps `illegal_instruction`; alternate-space op3 0x31 and 0x35 are reserved (`illegal_instruction`) |
+| Deprecated | `LDD`/`LDDA` (0x03/0x13), `STD`/`STDA` (0x07/0x17): 32-bit register pair, odd `rd` traps `illegal_instruction`, address must be 8-byte aligned (`mem_address_not_aligned` 0x034) |
 | Atomics | `SWAP`/`SWAPA` (word: `rd` gets zero-extended old word, memory gets low 32 bits of `rd`), `LDSTUB`/`LDSTUBA` (byte: `rd` gets zero-extended old byte, memory gets `0xFF`), `CASA` (0x3C), `CASXA` (0x3E) |
 | Other | `PREFETCH`/`PREFETCHA` decode as no-ops (no caches); `FLUSH` decode as no-op |
 
@@ -151,6 +213,18 @@ little-endian spaces. Any alternate-space access in user mode with ASI bit 7 =
 0 traps `privileged_action` (0x037). Plain `ld`/`st` (no `a`) ignore `ASI` and
 use `PSTATE.CLE`.
 
+Floating-point loads and stores require word alignment (`mem_address_not_aligned`,
+0x034), except `LDXFSR`/`STXFSR` which require doubleword alignment. `LDDF` and
+`STDF` trap `LDDF_mem_address_not_aligned` (0x035) and
+`STDF_mem_address_not_aligned` (0x036) when only word-aligned; `LDQF` and
+`STQF` trap 0x038/0x039 when not 16-byte aligned (implementation-dependent V9
+exceptions; the trap option is implemented). With little-endian data
+(`CLE = 1`) the word order of multiword accesses is reversed as required by
+V9 §6.3.1.2: multiword values keep their most significant word in the first
+register, so `LDDF` loads the word at `ea+4` into the even register, `LDQF`
+loads the word at `ea+12` into the first register, `LDD` puts the word at
+`ea+4` into the even register, and stores reverse the same way.
+
 **CAS semantics (A.9):** `CASA [rs1] asi, rs2, rd` compares the low 32 bits of
 `r[rs2]` with the memory word at `r[rs1]`. If equal, the low 32 bits of
 `r[rd]` are swapped with the memory word; if not equal, memory is unchanged.
@@ -159,7 +233,50 @@ In both cases the zero-extended old memory word is written to `r[rd]`
 instruction behaves like a store, so the location must be writable even when
 the compare fails. CAS does not modify condition codes.
 
-### 3.1 T2M mobile extensions (`IMPDEP1`, op=2, op3=0x36)
+### 3.1 Floating-point instructions (FPop1, FPop2)
+
+FP instructions use `f` registers (`%f0`–`%f63`). `FPop1` (op3 0x34) and
+`FPop2` (op3 0x35) are format 3 with `opf[8:0]`; format codes 1/2/3 select
+single/double/quad precision. All FP instructions require `FPRS.FEF = 1` and
+`PSTATE.PEF = 1`, else they trap `fp_disabled` (0x020). A completed FPop
+clears `ftt`, writes `cexc`, and ORs `cexc` into `aexc`; `FMOV`, `FNEG`,
+`FABS`, `FMOVcc` and `FMOVr` clear `cexc` and leave `aexc` unchanged. If
+`cexc & TEM != 0`, the instruction traps `fp_exception_ieee_754` (0x021) with
+`ftt = 1`, exactly one `cexc` bit set (implementation order when several
+exceptions occur: NV, DZ, OF, UF, NX), and the destination registers/fcc
+unchanged.
+
+| Group | Instructions (opf) |
+| --- | --- |
+| Move / sign / abs | `FMOV` (0x001–0x003), `FNEG` (0x005–0x007), `FABS` (0x009–0x00B) |
+| Arithmetic | `FADD` (0x041–0x043), `FSUB` (0x045–0x047), `FMUL` (0x049–0x04B), `FDIV` (0x04D–0x04F), `FSQRT` (0x029–0x02B) |
+| Widening multiply | `FsMULd` (0x069), `FdMULq` (0x06E) |
+| Compare (FPop2) | `FCMP` (0x051–0x053), `FCMPE` (0x055–0x057); result to fcc0–fcc3; an unordered result sets `NV` for a signalling NaN in `FCMP`, and for any NaN in `FCMPE` |
+| Convert | `FsTOx`/`FdTOx`/`FqTOx` (0x081/0x082/0x083), `FxTOs`/`FxTOd`/`FxTOq` (0x084/0x088/0x08C), `FiTOs`/`FiTOd`/`FiTOq` (0x0C4/0x0C8/0x0CC), `FsTOi`/`FdTOi`/`FqTOi` (0x0D1/0x0D2/0x0D3), `FdTOs`/`FqTOs` (0x0C6/0x0C7), `FsTOd`/`FqTOd` (0x0C9/0x0CB), `FsTOq`/`FdTOq` (0x0CD/0x0CE) |
+| Move on condition (FPop2) | `FMOVcc` (`opf_cc` in opf[8:6]: fcc0–fcc3, icc, xcc; `cond` in bits 17:14, bit 18 must be 0), `FMOVr` (`rcond` in opf[7:5]: z, lez, lz, nz, gz, gez; integer `rs1`) |
+
+Semantics follow SPARC V9 (A.12–A.19, A.33–A.34, B.1–B.5, Table 8, Table 27):
+
+- Single and double precision use IEEE 754 binary32/binary64; quad precision
+  uses the software binary128 implementation in the emulator (`p = 113`, all
+  four rounding directions, correct guard/round/sticky, exact conversions, and
+  the integer conversion thresholds of V9 B.5).
+- `FSR.RD` selects the rounding direction. `FSR.TEM.UFM` (bit 25) selects the
+  V9 underflow definition: when set, any tiny result sets `UF`; when clear,
+  `UF` is set only when the result is tiny and inexact.
+- NaN handling follows V9 B.2: a quiet NaN operand propagates with the NaN
+  transformation; a signalling NaN operand sets `NV` and returns the quieted
+  NaN (rs2 wins when both are sNaN); the default NaN is sign 0 with an
+  all-ones fraction. Integer conversion of a NaN or out-of-range value sets
+  `NV` and returns the V9 B.5 saturated value.
+- Reserved FPop opf encodings, `FMOVcc` with `opf_cc = 5 or 7`, `FMOVr` with
+  `rcond = 0 or 4`, and undefined FMOVcc/FMOVr format opfs trap
+  `fp_exception_other` (0x022) with `ftt = 3` (`unimplemented_FPop`). Any quad
+  register operand whose 5-bit field has bit 1 set traps `fp_exception_other`
+  with `ftt = 6` (`invalid_fp_register`).
+- `LDFSR`/`LDXFSR`/`STFSR`/`STXFSR` are described in section 2.1.
+
+### 3.2 T2M mobile extensions (`IMPDEP1`, op=2, op3=0x36)
 
 With `i = 0`, bits 12:5 are the function and bits 4:0 select `rs2`:
 
@@ -204,7 +321,7 @@ V9 state registers (`RD`/`WR`, op3 0x28/0x30) use the selector in bits 18:14:
 | 3 | `%asi` | RW | Alternate address space identifier |
 | 4 | `%tick` | RO | Returns simulated `mtime` |
 | 5 | `%pc` | RO | Returns address of the `RD %pc` instruction |
-| 6 | `%fprs` | RW | Stored, no FPU |
+| 6 | `%fprs` | RW | FPU state: `FEF` (bit 2) enables the FPU with `PSTATE.PEF`; `DU`/`DL` (bits 1/0) are sticky dirty bits cleared by `WR %fprs` |
 | 16 | `%mmu` | RW privileged | Micro-MMU: bit 0 enable, bits 63:12 root table address (section 6) |
 | 17 | `%faddr` | RO privileged | Faulting virtual address recorded by memory access/alignment faults |
 | 18 | `%fstat` | RO privileged | Fault status: bit 0 valid, bit 1 write, bit 2 instruction fetch |
@@ -218,9 +335,11 @@ V9 state registers (`RD`/`WR`, op3 0x28/0x30) use the selector in bits 18:14:
 `RD`/`WR` of selectors 16–31 are privileged: in user mode they trap
 `privileged_opcode` (0x011). `%tid`, `%energy`, `%faddr` and `%fstat` are
 read-only: writes are ignored, and `%faddr`/`%fstat` are updated only by fault
-hardware. Unlisted selectors trap `illegal_instruction`. The emulator does not add extra V9 privilege checks to
-`RD`/`WR` of `%y`, `%ccr`, `%asi`, `%tick`, `%pc` or `%fprs`; they are
-accessible in all modes (`%pc` and `%tick` are read-only).
+hardware. Unlisted selectors trap `illegal_instruction`. The emulator does not add extra
+V9 privilege checks to `RD`/`WR` of `%y`, `%ccr`, `%asi`, `%tick`, `%pc` or
+`%fprs`; they are accessible in all modes (`%pc` and `%tick` are read-only).
+The FSR is not reached through `RD`/`WR`; it is accessed by `LDFSR`/`LDXFSR`/
+`STFSR`/`STXFSR` (section 2.1).
 
 Privileged registers (`RDPR`/`WRPR`, op3 0x2A/0x32) use the selector in bits
 29:25 (`RD`'s rd field) for `WRPR` and bits 18:14 for `RDPR`:
@@ -246,14 +365,19 @@ Trap types implemented by T2M ISA v2.0:
 
 | TT | Name | Raised when |
 | --- | --- | --- |
+| 0x004 | `software_initiated_reset` | Privileged `SIR` (section 3); vectors to RED_state `(TBA & ~0x7FFF) | 0x80`, sets `PSTATE.RED = 1`; `TL = MAXTL` halts in error_state (exit code 5) |
 | 0x008 | `instruction_access_exception` | Instruction fetch misaligned, unmapped, no execute permission, bad physical address |
-| 0x010 | `illegal_instruction` | Unknown/reserved opcode, bad `IMPDEP1`, `RDPR`/`WRPR` of `TPC`/`TNPC`/`TSTATE`/`TT` with `TL=0`, `TL > MAXTL`, `DONE`/`RETRY` with `TL=0` |
+| 0x010 | `illegal_instruction` | Unknown/reserved (non-FPop) opcode, bad `IMPDEP1`, `IMPDEP2`, reserved BPr/MOVr rcond, odd `LDD`/`STD` rd, `LDFSR`/`LDXFSR`/`STFSR`/`STXFSR` rd = 2..31, reserved FMOVcc bit 18, `RDPR`/`WRPR` of `TPC`/`TNPC`/`TSTATE`/`TT` with `TL=0`, `TL > MAXTL`, `DONE`/`RETRY` with `TL=0` |
 | 0x011 | `privileged_opcode` | Privileged instruction or privileged ASR/priv-reg access in user mode |
-| 0x020 | `fp_disabled` | Any floating-point opcode (no FPU exists) |
+| 0x020 | `fp_disabled` | Any FP instruction (FPop, FP load/store, `FBfcc`/`FBPfcc`, `FMOVcc`/`FMOVr`) when `FPRS.FEF = 0` or `PSTATE.PEF = 0` |
+| 0x021 | `fp_exception_ieee_754` | An FPop sets `cexc & TEM != 0`; `ftt = 1`, one `cexc` bit set, destination registers and fcc unchanged |
+| 0x022 | `fp_exception_other` | Misaligned quad register field (`ftt = 6`, `invalid_fp_register`) or reserved FPop opf / `FMOVcc` `opf_cc` / `FMOVr` `rcond` (`ftt = 3`, `unimplemented_FPop`) |
+| 0x023 | `tag_overflow` | `TADDccTV` / `TSUBccTV` tag overflow |
 | 0x024–0x027 | `clean_window` | `SAVE` with `CANSAVE ≠ 0` and `CLEANWIN − CANRESTORE = 0`; this model raises base vector 0x024 |
 | 0x028 | `division_by_zero` | `UDIVX`, `SDIVX`, `UDIV`, `SDIV` with zero divisor |
 | 0x030 | `data_access_exception` | Load/store/atomic/CAS address unmapped, permission failure, bad physical address, or write to a read-only page |
-| 0x034 | `mem_address_not_aligned` | Misaligned load/store/atomic/CAS address, or misaligned `JMPL`/`RETURN` target |
+| 0x034 | `mem_address_not_aligned` | Misaligned load/store/atomic/CAS address, FP load/store not word-aligned (not doubleword-aligned for `LDXFSR`/`STXFSR`), or misaligned `JMPL`/`RETURN` target |
+| 0x035–0x039 | `LDDF_mem_address_not_aligned` (0x035), `STDF_mem_address_not_aligned` (0x036), `LDQF_mem_address_not_aligned` (0x038), `STQF_mem_address_not_aligned` (0x039) | Word-aligned but not doubleword-aligned `LDDF`/`STDF`; word-aligned but not 16-byte aligned `LDQF`/`STQF` (implementation-dependent V9 traps; the trap option is implemented) |
 | 0x037 | `privileged_action` | User alternate-space access with ASI bit 7 = 0 |
 | 0x04A | `interrupt_level_10` (timer) | `mtime >= mtimecmp[strand]` while `IE = 1` and `PIL < 10`; taken before fetching the next instruction |
 | 0x080–0x0BF | `spill_n_normal` / `spill_n_other` | `SAVE` with `CANSAVE = 0`; `TT = 0x080 + (OTHERWIN ≠ 0 ? 0x20 : 0) + (selected WSTATE field << 2)` |
@@ -274,8 +398,11 @@ On trap entry:
 
 1. `TSTATE ← CCR[39:32] : ASI[31:24] : PSTATE[19:8] : CWP[4:0]` (the V9
    layout), `TPC ← PC`, `TNPC ← nPC`, `TT ← trap type`.
-2. `PSTATE.AG ← 1`, `PSTATE.PRIV ← 1`, `PSTATE.IE ← 0`, `AM ← 0`, `PEF ← 0`,
-   `RED ← 0`; `MM`, `TLE` and `PID` are unchanged; `CLE ← old TLE`.
+2. `PSTATE.AG ← 1`, `PSTATE.PRIV ← 1`, `PSTATE.IE ← 0`, `AM ← 0`,
+   `PSTATE.PEF ← 1` (FPU present), `RED ← 0`; `MM`, `TLE` and `PID` are
+   unchanged; `CLE ← old TLE`. A trap taken when `TL = MAXTL` does not use
+   this path: the processor enters `error_state` (section 7.2 of the manual);
+   the emulator halts with exit code 5.
 3. `TL ← TL + 1`; `CWP` is unchanged except for window traps:
    clean_window (`0x024`): `CWP ← CWP + 1`; spill (`0x080–0x0BF`):
    `CWP ← CWP + CANSAVE + 2`; fill (`0x0C0–0x0FF`): `CWP ← CWP − 1`.
@@ -286,13 +413,25 @@ the trapped instruction (`PC ← TPC`, `nPC ← TNPC`). Both require `TL > 0` an
 restore `PSTATE`/`CWP`/`ASI`/`CCR` from `TSTATE`, and decrement `TL`; both
 trap `privileged_opcode` in user mode. The kernel uses `RETRY` after advancing `TPC`/`TNPC` past a `Tcc`.
 
+`SIR` takes TT 0x004 and vectors to `(TBA & ~0x7FFF) | 0x80` (RED_state
+vector, not the normal `TT << 5` table) with `PSTATE = RED|PRIV|AG|PEF`,
+`IE = 0`, `AM = 0`, `MM = 00`, `CLE ← TLE`, `TT = 0x004`, `TL ← TL + 1`, and
+the previous `TSTATE`/`TPC`/`TNPC` saved. `SIR` in user mode is a NOP
+(`SIR_enable = 0`). `SIR` with `TL = MAXTL` enters `error_state`; the emulator
+stops with exit code 5.
+
 Timer interrupts are edge-free level checks: a strand with `IE = 1` takes TT
 0x04A whenever `mtime >= mtimecmp[strand]` and `PIL < 10`. `wfi` sleeps the
 strand until `mtime >= mtimecmp[strand]`; when it wakes with `IE = 1`, the
 interrupt traps before the next instruction. A user-mode `wfi` is legal.
 
-Not implemented: non-timer interrupts, `watchdog_reset`, `async_data_error`,
-`corrected_ECC_error`, `RED_state` and `error_state`, `FLUSHW` spill traps
+Not implemented: non-timer interrupts (`interrupt_level_1`–`14`,
+`interrupt_vector`), `watchdog_reset`, `async_data_error`,
+`corrected_ECC_error`, the floating-point deferred-trap queue (`FSR.qne` reads
+0; `RDPR %fpq` traps `illegal_instruction`), and the full `RED_state` machine
+(normal traps taken while `RED = 1` use the normal vector table; `error_state`
+halts the emulator with exit code 5 for SIR or any trap at `TL = MAXTL`),
+`FLUSHW` spill traps
 (`FLUSHW` decodes as a no-op), and selection among the four clean_window
 vectors 0x024–0x027 (the base vector 0x024 is always used). The model implements
 the architectural spill/fill vectoring through `OTHERWIN` and `WSTATE`; the
@@ -385,6 +524,16 @@ V9 conventions:
   and `ret` is `jmpl %i7+8, %g0`.
 - `RDPR`/`WRPR` operands: `rdpr %pstate, %o0`, `wrpr %o0, %g0, %tba`,
   `wrpr %g0, 0x304, %pstate`.
+- Floating point: registers `%f0`–`%f63`; double operands must use an even
+  register and quad operands a multiple of 4 (the assembler encodes the V9
+  Table 7 field and rejects misaligned names; use `.byte` raw bytes to test
+  misaligned encodings). Forms: `fmovs %f1, %f2`, `fadds %f0, %f1, %f2`,
+  `fsqrtd %f0, %f2`, `fsmuld %f0, %f1, %f2`, `fcmpd %fcc0, %f0, %f2`,
+  `fmovsne %fcc0, %f10, %f11`, `fmovrsz %g0, %f10, %f11`,
+  `fitos %f0, %f1`, `fstoi %f0, %f1`, `fqtox %f0, %f2`,
+  `fbe %fcc0, label`, `fbl label`; loads/stores `ldf [addr], %f0`,
+  `lddf [addr], %f0`, `stqf %f0, [addr]`, `ldfsr [addr], %fsr`,
+  `ldxfsr [addr], %fsr`, `stfsr %fsr, [addr]`, `stxfsr %fsr, [addr]`.
 - Comments start with `#`, `!` or `//`.
 - Directives: `.org`, `.align`, `.byte`, `.half`, `.word`, `.dword`, `.ascii`,
   `.asciz`, `.space`/`.zero`, `.equ`/`.set`, `.include`, `.entry`, `.text`,
@@ -419,20 +568,35 @@ Example checksum sequence:
 
 ## 8. Limits relative to full SPARC V9
 
-- **No floating point or VIS.** FP registers/instructions are absent; FP
-  opcodes raise `fp_disabled` (0x020). No `FPRS` floating-point state.
-- **No BPr, MOVr, MULScc, TADDcc/TSUBcc, array/queue instructions, or
-  `ldf`/`stf`.** These trap as illegal/fp_disabled.
+- **Instruction set coverage.** All SPARC V9 manual instructions are decoded
+  (integer, privileged, FPU, BPr, MOVr, MULScc, TAGGED add/sub, ILLTRAP, SIR,
+  LDD/STD and the deprecated 32-bit multiply/divide). VIS is a separate
+  extension and is not implemented; `IMPDEP2` traps `illegal_instruction`
+  (T2M uses `IMPDEP1` for its mobile extensions). Reserved FPop encodings trap
+  `unimplemented_FPop`; there is no floating-point queue (`FSR.qne = 0`, no
+  `%fpq`).
+- **FPU implementation notes.** Single and double precision use host IEEE 754
+  arithmetic with the V9 rounding modes and exception flags; quad precision is
+  a software binary128 implementation. `FSR.NS` (nonstandard FP) is not
+  implemented and reads 0; `FSR.ver` reads 1; traps are precise (no
+  `unfinished_FPop`).
 - **V9 MMU, ASIs and memory model are replaced.** The Micro-MMU uses one-level
   4 MiB pages; only primary and a small ASI subset are recognized. There are
   no MMU context/PID translation checks, no TSB/TLB, no `MCDPER`/`MAI`, and
   `MEMBAR`/`STBAR` do not add ordering beyond the sequential reference model.
-- **RED_state and error_state** are simplified to `PSTATE.PRIV` reset; `RED`
-  always reads 0.
+  V9 MMU ASRs (context, TSB, etc.) are not implemented.
+- **RED_state and error_state are simplified.** `SIR` enters RED_state and
+  vectors to `RSTVaddr + 0x80`; normal traps taken while `PSTATE.RED = 1` use
+  the normal vector table. Any trap when `TL = MAXTL` (including `SIR`) enters
+  `error_state`, which the emulator implements as a halt with exit code 5
+  instead of a reset; watchdog/XIR resets are not modeled.
+- **Traps not raised:** `watchdog_reset`, `async_data_error`,
+  `corrected_ECC_error`, `interrupt_vector`, and non-timer interrupt levels
+  1–14.
 - **Window handling** implements `SAVE`/`RESTORE`, `SAVED`/`RESTORED`, and
   spill/fill/clean_window trap types with `NWINDOWS = 8`; `FLUSHW` is a no-op
   and clean_window uses only its base vector 0x024. The XNU-T2M kernel and RTL
   keep `CWP = 0` and install no window trap handlers.
 - **RTL subset:** the RTL core implements a smaller bare-metal subset (no
-  traps, privilege, windows/CWP rotation, CAS/SWAP/LDSTUB, or MMU). See
+  traps, privilege, windows/CWP rotation, CAS/SWAP/LDSTUB, FPU or MMU). See
   [architecture.md](architecture.md) for the exact split.

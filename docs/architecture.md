@@ -17,10 +17,11 @@ top of the open SPARC V9 architecture:
 1. **Fewer strands, smaller cores.** 4 strands per P-core and 2 per E-core.
    Spec cluster: 2 P-cores + 2 E-cores = 12 hardware threads.
 2. **Open SPARC V9 base.** T2M ISA v2.0 uses the published SPARC V9 encodings
-   and semantics for integer code: 32 × 64-bit registers, alternate globals,
-   8 register windows, `PC`/`nPC` delayed control transfer, V9 trap entry and
-   integer condition codes, big-endian instruction fetch. No new base opcode
-   map is invented.
+   and semantics for the full instruction set — integer, floating point
+   (single, double and quad precision) and privileged: 32 × 64-bit registers,
+   alternate globals, 8 register windows, `PC`/`nPC` delayed control transfer,
+   V9 trap entry and integer condition codes, big-endian instruction fetch. No
+   new base opcode map is invented.
 3. **Mobile work in the ISA.** Packed integer SIMD and CRC32C in the V9
    `IMPDEP1` opcode, plus `wfi` and `hint` in `IMPDEP1` with i=1.
 4. **Small translation tables.** A one-level Micro-MMU with 4 MiB superpages
@@ -30,9 +31,12 @@ top of the open SPARC V9 architecture:
 6. **Little-endian platform data.** The platform runs with `PSTATE.CLE = 1`
    and `TLE = 1`, while instruction words stay big-endian as SPARC V9 requires.
 
-The result is a **base integer subset of SPARC V9** with T2M-specific
-MMU/ASR/mobile extensions — not a complete V9 implementation. See
-[isa.md](isa.md) for the complete reference and the exact omissions.
+The result is the **full SPARC V9 instruction set** (integer, FPU and
+privileged instructions of the 1994 manual) with T2M-specific MMU/ASR/mobile
+extensions on top. Outside the instruction set it is not a complete V9
+implementation: VIS, the V9 MMU and the full RED/error-state machine are
+absent or simplified. See [isa.md](isa.md) for the complete reference and the
+exact omissions.
 
 ## 2. CPU model
 
@@ -51,11 +55,11 @@ MMU/ASR/mobile extensions — not a complete V9 implementation. See
         fetch ──► decode ──► execute ──► writeback / memory
                             │
    ┌────────────┬───────────┼───────────┬────────────┬─────────────┐
-   │ INT ALU    │ Bicc/CALL │ LSU       │ SIMD      │ CRC32C      │
-   │ add/sub…   │ JMPL/Tcc  │ load/store│ 8B/4H/2W  │ crc32.b/.w  │
-   │ mul/div    │ PC/nPC    │ SWAP/CAS  │ packed +  │             │
-   │ shifts     │ delay slot│ LDSTUB    │ min/max   │             │
-   └────────────┴───────────┴───────────┴───────────┴─────────────┘
+   │ INT ALU    │ Bicc/CALL │ LSU       │ SIMD/CRC  │ FPU         │
+   │ add/sub…   │ JMPL/Tcc  │ load/store│ 8B/4H/2W  │ single/     │
+   │ mul/div    │ BPr/BPcc  │ SWAP/CAS  │ packed +  │ double/quad │
+   │ shifts     │ delay slot│ LDSTUB    │ crc32.b/w │ FPop1/2     │
+   └────────────┴───────────┴───────────┴────────────┴─────────────┘
        system: RD/WR, RDPR/WRPR, SAVE/RESTORE, MEMBAR, ta, done/retry,
                wfi, hint, IMPDEP1 mobile extensions, Micro-MMU (emulator)
 ```
@@ -69,7 +73,11 @@ MMU/ASR/mobile extensions — not a complete V9 implementation. See
 - **Control:** `PC` and `nPC` (reset `0` and `4`); a taken branch/jump puts the
   target in `nPC` and executes the delay-slot instruction at the old `nPC`.
 - **Integer unit:** `Y`, `CCR` (icc bits 3:0, xcc bits 7:4), `ASI`, `TICK`
-  (reads simulated `mtime`), `FPRS` (no FPU).
+  (reads simulated `mtime`).
+- **Floating-point unit:** 64 × 32-bit `f` registers `f0`–`f63` (single,
+  aligned double pairs and aligned quads; reset 0), `FPRS` (`FEF` enables the
+  FPU together with `PSTATE.PEF`; `DU`/`DL` dirty bits), and the 64-bit `FSR`
+  (`RD`, `TEM`, `ftt`, `fcc0`–`fcc3`, `cexc`, `aexc`, `ver = 1`).
 - **Privileged/trap state:** `PSTATE`, `TL` (`MAXTL = 2`), `PIL`, `TPC`,
   `TNPC`, `TSTATE`, `TT`, `TBA`, `CWP`, `CANSAVE`, `CANRESTORE`, `CLEANWIN`,
   `OTHERWIN`, `WSTATE`, and `%gl`.
@@ -100,9 +108,10 @@ manufacturer 0, implementation 1, mask 0, `MAXTL = 2`, `MAXWIN = NWINDOWS − 1 
 
 | Feature | Emulator `t2emu` | RTL `rtl/kestrel_t2m_core.v` |
 | --- | --- | --- |
-| SPARC V9 integer ALU, shifts, `MULX`, `UDIVX`/`SDIVX` | Yes (plus deprecated `UMUL`/`SMUL`/`UDIV`/`SDIV`, `ADDC`/`SUBC`, `POPC`, `MOVcc`) | ALU `add/sub/and/or/xor/andn/orn/xnor` (+cc), `addcc`/`subcc`, shifts `sll/srl/sra` + `*x`, `MULX`; no divide/`popc`/`movcc` |
-| Delayed control transfer | `Bicc`, `BPcc`, `CALL`, `JMPL`, `RETURN`, `Tcc`, DONE/RETRY, annul | `Bicc` (all 16 cond + annul), `CALL`, `JMPL`; no `RETURN`/`Tcc`/DONE/RETRY |
-| Loads/stores | All V9 byte/half/word/extended loads & stores, alternate-space `*A` forms | `ldub/lduh/lduw/ldsb/ldsh/ldsw/ldx`, `stb/sth/stw/stx`; no alternate space |
+| SPARC V9 integer ALU, shifts, `MULX`, `UDIVX`/`SDIVX` | Yes, full V9 (plus deprecated `UMUL`/`SMUL`/`UDIV`/`SDIV`, `ADDC`/`SUBC`, `POPC`, `MOVcc`, `MOVr`, `MULScc`, tagged `TADDcc`/`TSUBcc` and TV variants) | ALU `add/sub/and/or/xor/andn/orn/xnor` (+cc), `addcc`/`subcc`, shifts `sll/srl/sra` + `*x`, `MULX`; no divide/`popc`/`movcc`/`movr`/tagged ops |
+| Delayed control transfer | `Bicc`, `BPcc`, `BPr`, `FBfcc`, `FBPfcc`, `CALL`, `JMPL`, `RETURN`, `Tcc`, DONE/RETRY, `SIR`, annul | `Bicc` (all 16 cond + annul), `CALL`, `JMPL`; no `BPr`/`RETURN`/`Tcc`/DONE/RETRY |
+| Loads/stores | All V9 integer and floating-point loads & stores, alternate-space `*A` forms, deprecated `LDD`/`STD`, `LDFSR`/`LDXFSR`/`STFSR`/`STXFSR` | `ldub/lduh/lduw/ldsb/ldsh/ldsw/ldx`, `stb/sth/stw/stx`; no alternate space, FP or `LDD`/`STD` |
+| Floating-point unit | Full FPU: 64 × 32-bit `f` registers, FPop1/FPop2 (`FADD`/`FSUB`/`FMUL`/`FDIV`/`FSQRT`, `FMOV`/`FNEG`/`FABS`, `FsMULd`/`FdMULq`, `FCMP`/`FCMPE`, conversions, `FMOVcc`/`FMOVr`), FSR/FPRS, `FBfcc`/`FBPfcc`, `fp_disabled` / `fp_exception_ieee_754` / `fp_exception_other` traps; single/double via IEEE 754 host arithmetic, quad in software binary128 | Not implemented (FP opcodes halt as unsupported) |
 | Atomics (`SWAP`, `LDSTUB`, `CASA`/`CASXA` + ASI forms) | Yes (per V9 A.9; CASA requires write permission even on mismatch) | Not implemented (unsupported opcode halts) |
 | Register windows / alt globals | 8 windows, `SAVE`/`RESTORE`/`SAVED`/`RESTORED`, spill/fill/clean_window traps, `PSTATE.AG` | Flat 32 registers per strand (`CWP = 0`); no alt globals, no `SAVE`/`RESTORE` |
 | Packed SIMD (9 ops) | Yes | Yes |
@@ -114,7 +123,7 @@ manufacturer 0, implementation 1, mask 0, `MAXTL = 2`, `MAXWIN = NWINDOWS − 1 
 | Traps, `ta`, `DONE`/`RETRY`, timer IRQ | Yes | No |
 | T2M Micro-MMU | Yes | No |
 | Timer / UART / GPIO / finisher | Yes | Finisher watch in testbench only |
-| Caches, FPU, branch prediction | Not modeled | Not implemented |
+| Caches, branch prediction | Not modeled | Not implemented |
 | Hardware threads | 4 strands (1–4 via `--strands`) | 4 strands, parameterized `NUM_STRANDS`, `CORE_ID` |
 
 ### RTL prototype details
@@ -264,12 +273,14 @@ conventions and scheduler, and [isa.md](isa.md) for precise instruction rules.
 | Extra per SIMD instruction | 0.12 nJ |
 | Extra per CRC32C instruction | 0.28 nJ |
 | Extra per atomic instruction | 0.24 nJ |
+| Extra per FP instruction | 0.20 nJ |
 | Extra per system instruction | 0.35 nJ |
 | Trap entry cost (per trap taken; the trapping instruction does not retire) | 0.30 nJ |
 | Dynamic cost per WFI idle cycle | 0.004 nJ |
 
-Branches and jumps pay only the base cost. ASR/system instructions, `MEMBAR`,
-`wfi` and `hint` pay base + system surcharge; traps pay the separate trap term.
+Branches and jumps pay only the base cost. Floating-point instructions pay
+base + FP surcharge; ASR/system instructions, `MEMBAR`, `wfi` and `hint` pay
+base + system surcharge; traps pay the separate trap term.
 Note that a syscall (`ta 0`) is a trap, so it pays the trap term rather than a
 system-instruction surcharge.
 
@@ -292,16 +303,27 @@ as relative model outputs only.
 `make test` runs `tests/run_tests.sh`, which builds required artifacts and
 checks:
 
-1. **ISA conformance** — `tests/isa_test.s` exits 0 after 115 numbered checks
-   covering the V9 base integer subset (ALU, shifts, multiply/divide, loads and
-   stores, branches and annul, `CALL`/`JMPL`, `CCR`), the T2M extensions
-   (all 9 SIMD ops, both CRC32C ops, `wfi`, `hint`), CAS/SWAP/LDSTUB atomics,
-   state/ASR access, window `SAVE`/`RESTORE` behavior, illegal/privileged/
-   divide-by-zero/unaligned/software traps with `DONE`/`RETRY`, a user-mode
-   phase entered via `RETRY` with privileged-opcode and `ta` traps, and
-   read-only MMIO behavior. (Exit code 0 = pass; a failing check reports its
-   test number as the finisher code.) Observed: exit 0, 1,771 cycles, 8 traps,
-   retired classes `simd=9`, `crc=2`.
+1. **ISA conformance** — `tests/isa_test.s` exits 0 after 152 numbered tests
+   (193 `%o0 == %o1` comparisons; the runner prints "checks")
+   covering the full SPARC V9 instruction set: integer ALU, shifts,
+   multiply/divide, `MULScc`, tagged add/sub, `BPr`/`MOVcc`/`MOVr`, loads and
+   stores (including deprecated `LDD`/`STD` and little-endian word order),
+   branches and annul, `CALL`/`JMPL`, `CCR`; the FPU (single/double/quad
+   arithmetic, `FSQRT`, conversions, `FCMP`/`FCMPE`, NaN rules, FSR/FPRS,
+   `FBfcc`/`FBPfcc`/`FMOVcc`/`FMOVr`, FP loads/stores incl. `LDFSR`/`LDXFSR`,
+   `fp_disabled` / `fp_exception_ieee_754` / `fp_exception_other` traps with
+   `ftt = 1/3/6`, quad register alignment); `ILLTRAP`; `SIR` (TT 0x004 via the
+   RED_state vector); the T2M extensions (all 9 SIMD ops, both CRC32C ops,
+   `wfi`, `hint`); CAS/SWAP/LDSTUB atomics; state/ASR access; window
+   `SAVE`/`RESTORE` behavior; illegal/privileged/divide-by-zero/unaligned/
+   tag-overflow/software traps with `DONE`/`RETRY`; a user-mode phase entered
+   via `RETRY` with privileged-opcode and `ta` traps; and read-only MMIO
+   behavior. (Exit code 0 = pass; a failing comparison reports its test
+   number as the finisher code.) Observed: exit 0, 3,295 cycles, 18 traps,
+   retired classes `fp=129`, `simd=9`, `crc=2`. The software quad-precision routines
+   were also checked during development against an exact rational reference
+   (3,710/3,710 cases for add/sub/mul/div/sqrt and conversions in all four
+   rounding modes); that harness is not part of the repository.
 2. **T2X container** — the host test unpacks `build/init.t2x` (1,096 bytes)
    and recomputes its CRC32C, size, load address, entry and version.
 3. **XNU-T2M boot** — runs the kernel with `--init build/init.t2x --stats
@@ -310,7 +332,8 @@ checks:
    exits, poweroff), checks the `"isa"` field starts with `"T2M ISA v2.0"`, and
    checks stats thresholds (retired > 5,000; traps ≥ 10; syscalls ≥ 10; timer
    IRQs ≥ 1; WFI count ≥ 1; idle cycles > 0; SIMD ≥ 1 and CRC ≥ 3 retired;
-   perf/efficient hints; positive modeled energy; strand 0 retired > 0).
+   `classes.fp == 0` (the kernel path executes no FP); perf/efficient hints;
+   positive modeled energy; strand 0 retired > 0).
 4. **4-strand test on emulator** — runs the same assembled program as the RTL
    test (sums, `vadd.b8`, CRC32C, done flags, WFI parking); observed exit 0 in
    2,631 cycles.
@@ -322,18 +345,21 @@ checks:
    `iverilog`/`vvp` are not found, this case is skipped with a clear message
    and does not fail the suite.
 
-Observed run in this workspace with Icarus Verilog 12.0 (6 passed, 0 failed,
-0 skipped):
+Observed run in this workspace (5 passed, 0 failed, 1 skipped; Icarus
+Verilog is not on PATH here, so the RTL case is skipped):
 
 ```text
-PASS  ISA v2.0 conformance (115 checks: SPARC V9 base, SIMD, CRC32C, CAS/SWAP/LDSTUB, ASR, windows, traps, user mode, MMIO)
+PASS  ISA v2.0 conformance (152 checks: full SPARC V9 integer/FPU/privileged ISA, SIMD, CRC32C, CAS/SWAP/LDSTUB, ASR, windows, traps, user mode, MMIO)
 PASS  T2X executable container and CRC32C header (1096 bytes)
 PASS  XNU-T2M boot, 3 user threads, syscalls, timer preemption, WFI idle, clean poweroff
-PASS  4-strand SPARC V9-base sum + vadd.b8 + CRC32C test on the emulator
+PASS  4-strand T2M base-ISA sum + vadd.b8 + CRC32C test on the emulator
       emulator cycles for 64 byte adds: scalar=641, vadd.b8=73 (8.78x)
 PASS  mobile ISA microbenchmark (vadd.b8 checksum matches scalar; cycles reduced)
-PASS  Kestrel T2M RTL prototype in Icarus Verilog (4 strands, 5262 cycles)
+SKIP  Kestrel T2M RTL prototype: Icarus Verilog not on PATH (set IVERILOG/VVP or install iverilog)
 ```
+
+The RTL testbench is unchanged and still passes in an earlier run with Icarus
+Verilog 12.0 (`PASS` at cycle 5,262, done flags `1 1 1 1`).
 
 The RTL script honors `IVERILOG`, `VVP` and `IVERILOG_ARGS` environment
 variables (or the same names as `make` variables) for nonstandard installs.
@@ -359,10 +385,14 @@ recorded in [die/README.md](../die/README.md); `.github/workflows/asic.yml`
 re-runs the LibreLane signoff tail from the archived routed checkpoint.
 
 **Coverage gaps:** the ISA conformance test covers illegal, privileged,
-divide-by-zero, unaligned and software traps plus a user-mode trap/`RETRY`
-phase, but not Micro-MMU page/permission faults, window spill/fill/clean_window
-trap entry, `SAVED`/`RESTORED`, kernel panic, or syscall error returns
-(`EBADF`/`EFAULT`/`ENOSYS`). The RTL test exercises four-strand sums,
+divide-by-zero, unaligned, tag-overflow, `fp_disabled` (both `FEF = 0` and
+`PEF = 0`), `fp_exception_ieee_754` and `fp_exception_other` traps, `SIR`
+(TT 0x004; user-mode `SIR` as NOP), plus a user-mode trap/`RETRY` phase, but
+not Micro-MMU page/permission faults, window spill/fill/clean_window trap
+entry, `SAVED`/`RESTORED`, the `TL = MAXTL` error_state halt, kernel panic, or
+syscall error returns (`EBADF`/`EFAULT`/`ENOSYS`). Soft-quad and FP edge cases beyond the ISA test
+(reserved FPop encodings, `FMOVcc`/`FMOVr` opf checks, quad alignment on
+loads/stores) were exercised in scratch tests during development only. The RTL test exercises four-strand sums,
 `vadd.b8`, CRC32C, done flags and WFI parking; RTL `CALL`/`JMPL`, signed and
 halfword loads/stores, `hint`, misaligned-access halt and unsupported-opcode
 halt paths are implemented but not exercised by that test. Emulator tests do
@@ -372,16 +402,18 @@ not compare against a third-party SPARC V9 simulator.
 
 **Not built yet**
 
-- A complete SPARC V9 implementation: no FPU/VIS, no BPr/MOVr/MULScc/
-  TADDcc/TSUBcc, no V9 MMU/ASI context model, no RED/error state, simplified
-  memory ordering.
-- Privilege, traps, interrupts and the Micro-MMU in RTL; the RTL prototype is
-  bare-metal with a flat register window.
+- VIS, a V9 MMU/ASI context model, a full RED_state machine (normal traps in
+  RED_state use the normal table; error_state is a halt) and non-timer
+  interrupts (the V9 instruction set itself, including the FPU, is implemented
+  in the emulator).
+- Privilege, traps, interrupts, FPU and the Micro-MMU in RTL; the RTL
+  prototype is bare-metal with a flat register window.
 - A physical 2P + 2E cluster, coherent interconnect, power/clock/thermal
   domains and P/E task placement. Hints are recorded, not enforced.
 - Caches and a real memory hierarchy; the model is flat memory with a
   one-level Micro-MMU.
-- Floating-point and wider crypto beyond CRC32C.
+- Floating point, privilege and wider crypto in RTL; the emulator FPU is a
+  reference model, not a hardware unit.
 - Silicon measurement or foundry signoff. The layout in `die/` is a real
   Sky130A standard-cell core built from the RTL with LibreLane 3.1.0rc1,
   using the 4-strand P-core configuration. It has no SRAM macros, no padframe

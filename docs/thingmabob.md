@@ -3,8 +3,8 @@
 **Thingmabob (THMB-1000)** is the SoC around the Kestrel T2M CPU. It combines
 the threaded P-core / E-core cluster model, flat RAM, a Micro-MMU, an interrupt
 timer, a small set of MMIO devices and a PMU model. Kestrel T2M implements
-**T2M ISA v2.0**: a base integer subset of the openly published SPARC V9
-architecture plus T2M mobile extensions. The full-system emulator implements
+**T2M ISA v2.0**: the full openly published SPARC V9 instruction set
+(integer, floating point and privileged) plus T2M mobile extensions. The full-system emulator implements
 all of it; the RTL prototype covers a bare-metal CPU subset and a finisher
 watch in its testbench.
 
@@ -41,11 +41,11 @@ watch in its testbench.
 | Hardware strands used by boot demo | 12 total in spec | 4 present; kernel runs 3 user threads on strand 0 and parks strands 1–3 in `wfi` | 4 concurrent strands in `tests/rtl_test.s` |
 | RAM | 64 MiB | 64 MiB | 64 KiB testbench RAM |
 | Micro-MMU | 4 MiB superpages | Implemented (4 root-table entries, ASR `%mmu`) | Not implemented |
-| Privilege and traps | User + kernel, V9 trap model | Implemented (TT 0x008/0x010/0x011/0x020/0x028/0x030/0x034/0x037/0x04A/0x080/0x0C0/0x100+n) | Not implemented |
+| Privilege and traps | User + kernel, V9 trap model | Implemented (TT 0x004/0x008/0x010/0x011/0x020/0x021/0x022/0x023/0x024/0x028/0x030/0x034/0x035/0x036/0x037/0x038/0x039/0x04A/0x080/0x0C0/0x100+n) | Not implemented |
 | Interrupt timer | `mtime` + 4 `mtimecmp` registers | Implemented; 6000-cycle kernel tick on strand 0 | Not implemented |
 | UART0, SYSINFO, PMU, GPIO, FINISHER | MMIO devices | Implemented | Finisher watched at `0x1000FF00` in `tb_kestrel.v` |
 | Cache hierarchy | None specified | Flat memory, no caches modeled | No caches |
-| FPU | Not in T2M ISA v2.0 | None (FP opcodes trap `fp_disabled`) | None |
+| FPU | Full V9 FPU (single/double/quad, FPop1/FPop2, FSR/FPRS, FP loads/stores/branches) | Implemented in `t2emu` (FPU disabled until `FPRS.FEF` and `PSTATE.PEF` are set; else `fp_disabled`) | None |
 
 The 2P + 2E cluster is the SoC target. The working prototype (emulator boot
 demo and RTL test) instantiates **one 4-strand P-core**.
@@ -202,8 +202,8 @@ Exit codes: finisher value when the program writes `FINISHER` (`0` for the
 kernel); `2` for bad arguments, unreadable files or a malformed T2X kernel;
 `124` when `--max-cycles` is reached; `3` on deadlock.
 
-Statistics include the ISA string (`T2M ISA v2.0 (SPARC V9 base integer subset
-+ T2M mobile extensions)`), cycle and retirement counts, IPC, idle/active
+Statistics include the ISA string (`T2M ISA v2.0 (full SPARC V9 ISA + T2M
+mobile extensions)`), cycle and retirement counts, IPC, idle/active
 cycles, traps, timer IRQs, syscalls, WFI count, instruction classes, hints,
 modeled energy, per-strand retired instruction counts, LEDs, DVFS request and
 the UART log (`--stats-json`).
@@ -270,5 +270,6 @@ and check with `make dieshot` and `make die-check`.
 - RTL contains only a bare-metal CPU subset plus a testbench finisher; all
   MMIO devices exist only in `t2emu`.
 - No real-time clock or wall-clock behavior: `mtime` is simulation cycles.
-- T2M ISA v2.0 has no FPU, no VIS and no V9 MMU; see
-  [isa.md](isa.md) section 8 for the complete list of V9 omissions.
+- T2M ISA v2.0 has no VIS and no V9 MMU (the emulator has the full V9 FPU;
+  the RTL has none); see [isa.md](isa.md) section 8 for the complete list of
+  V9 omissions.

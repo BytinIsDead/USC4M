@@ -29,7 +29,7 @@ fi
 
 # 1. ISA conformance on the emulator.
 if "$EMU" --kernel build/isa_test.bin > build/isa_test.out 2> build/isa_test.err; then
-    pass_case "ISA v2.0 conformance (115 checks: SPARC V9 base, SIMD, CRC32C, CAS/SWAP/LDSTUB, ASR, windows, traps, user mode, MMIO)"
+    pass_case "ISA v2.0 conformance (152 checks: full SPARC V9 integer/FPU/privileged ISA, SIMD, CRC32C, CAS/SWAP/LDSTUB, ASR, windows, traps, user mode, MMIO)"
 else
     rc=$?
     fail_case "ISA v2.0 conformance" "emulator exit code $rc (failing test number = low byte); see build/isa_test.err"
@@ -93,6 +93,7 @@ assert stats["traps"] >= 10 and stats["syscalls"] >= 10, (stats["traps"], stats[
 assert stats["timer_irqs"] >= 1, stats["timer_irqs"]
 assert stats["wfi_count"] >= 1 and stats["idle_cycles"] > 0, (stats["wfi_count"], stats["idle_cycles"])
 assert stats["classes"]["simd"] >= 1 and stats["classes"]["crc"] >= 3, stats["classes"]
+assert "fp" in stats["classes"] and stats["classes"]["fp"] == 0, stats["classes"]
 assert stats["hints"]["perf"] >= 1 and stats["hints"]["efficient"] >= 1, stats["hints"]
 assert stats["energy"]["modeled"] is True and stats["energy"]["total_uj"] > 0, stats["energy"]
 assert stats["strand_insns"][0] > 0
@@ -106,7 +107,7 @@ fi
 
 # 4. Four-strand test program on the emulator (same image as the RTL test).
 if "$EMU" --kernel build/rtl_test.bin > /dev/null 2> build/rtl_emu.err; then
-    pass_case "4-strand SPARC V9-base sum + vadd.b8 + CRC32C test on the emulator"
+    pass_case "4-strand T2M base-ISA sum + vadd.b8 + CRC32C test on the emulator"
 else
     fail_case "4-strand test on the emulator" "exit code $?; see build/rtl_emu.err"
 fi

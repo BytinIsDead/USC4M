@@ -1,7 +1,8 @@
 # XNU-T2M 1.0
 
 XNU-T2M is the custom kernel for **Thingmabob / Kestrel T2M**, running on
-**T2M ISA v2.0** (SPARC V9 base integer subset + T2M mobile extensions). It
+**T2M ISA v2.0** (full SPARC V9 ISA + T2M mobile extensions); the kernel
+itself uses only the base integer subset, traps, ASRs and the Micro-MMU. It
 follows XNU's layer split — Mach core, BSD syscall layer, IOKit drivers,
 Platform Expert — in a small, self-contained kernel written in SPARC V9-style
 assembly.

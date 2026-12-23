@@ -1,6 +1,7 @@
 # T2M ISA v2.0 conformance test (emulator).
-# Base integer encodings/semantics follow the SPARC V9 manual; mobile
-# extensions (SIMD, CRC32C, WFI/hint, ASRs) are T2M additions.
+# Encodings/semantics follow the SPARC V9 manual (full integer, privileged
+# and FPU instruction set); mobile extensions (SIMD, CRC32C, WFI/hint, ASRs)
+# are T2M additions.
 # Runs on strand 0; other strands park in WFI.
 # On success the emulator exits with code 0. On failure it exits with the
 # failing test number (s1 -> %l1) in the low byte via the finisher device.
@@ -1043,6 +1044,810 @@ pc_here:
     nop
     inc %l1
 
+    # ---- Full SPARC V9 coverage: BPr, MOVr, MULScc, tagged arithmetic,
+    # ILLTRAP, SIR, the FPU (single/double/quad), FSR/FPRS and FP traps. ----
+
+    # 116: BPr taken/not-taken (brlz / brgez / brnz / brz)
+    mov -5, %l2
+    mov 0, %l3
+    brlz %l2, t116a
+    nop
+    ba v9_bad
+    nop
+t116a:
+    brgez %l2, v9_bad
+    nop
+    inc %l3
+    mov 7, %l2
+    brnz %l2, t116b
+    nop
+    ba v9_bad
+    nop
+t116b:
+    brz %l2, v9_bad
+    nop
+    inc %l3
+    mov %l3, %o0
+    mov 2, %o1
+    call check
+    nop
+    inc %l1
+
+    # 117: BPr annul: not-taken annuls the delay slot; taken keeps it
+    mov 1, %l2
+    mov 0x55, %l3
+    brlz,a %l2, v9_bad
+    mov 0x77, %l3
+    mov %l3, %o0
+    mov 0x55, %o1
+    call check
+    nop
+    mov 0, %l2
+    brz,a %l2, t117
+    mov 0x77, %l3
+    ba v9_bad
+    nop
+t117:
+    mov %l3, %o0
+    mov 0x77, %o1
+    call check
+    nop
+    inc %l1
+
+    # 118: MOVr (immediate and register forms)
+    mov 0, %l2
+    mov 9, %l4
+    movrz %l2, 5, %l4          # taken (== 0): 5
+    movrnz %l2, 7, %l4         # not taken: stays 5
+    mov -3, %l2
+    mov 2, %l3
+    movrlez %l2, %l3, %l4      # taken (<= 0): 2
+    mov 4, %l2
+    movrgz %l2, 42, %l4        # taken (> 0): 42
+    mov -1, %l2
+    movrgez %l2, 99, %l4       # not taken: stays 42
+    mov %l4, %o0
+    mov 42, %o1
+    call check
+    nop
+    inc %l1
+
+    # 119: MULScc 7 * 9: high word in rd, low word in Y
+    mov 9, %l2
+    wr %l2, %g0, %y
+    mov 0, %l3
+    mov 7, %l4
+    mov 32, %l5
+t119:
+    mulscc %l3, %l4, %l3
+    dec %l5
+    brnz %l5, t119
+    nop
+    mulscc %l3, %g0, %l3
+    mov %l3, %o0
+    mov 0, %o1
+    call check
+    nop
+    rd %y, %o0
+    mov 63, %o1
+    call check
+    nop
+    inc %l1
+
+    # 120: TADDcc tagged overflow sets icc.V, result still written
+    mov 1, %l2
+    mov 2, %l3
+    taddcc %l2, %l3, %l4
+    rd %ccr, %l5
+    mov %l4, %o0
+    mov 3, %o1
+    call check
+    nop
+    mov %l5, %o0
+    mov 0x02, %o1
+    call check
+    nop
+    inc %l1
+
+    # 121: TSUBcc untagged 12 - 4 = 8, no V, ccr = 0
+    mov 12, %l2
+    mov 4, %l3
+    tsubcc %l2, %l3, %o0
+    rd %ccr, %l5
+    mov 8, %o1
+    call check
+    nop
+    mov %l5, %o0
+    mov 0, %o1
+    call check
+    nop
+    inc %l1
+
+    # 122: TADDccTV tagged trap (TT 0x023): rd unchanged, handler stores TT
+    set tag_tt, %l6
+    stx %g0, [%l6]
+    mov 1, %l2
+    mov 2, %l3
+    mov 0x55, %l7
+    taddcctv %l2, %l3, %l7
+    mov %l7, %o0
+    mov 0x55, %o1
+    call check
+    nop
+    set tag_tt, %l6
+    ldx [%l6], %o0
+    mov 0x023, %o1
+    call check
+    nop
+    inc %l1
+
+    # 123: TADDccTV untagged 4 + 8 = 12
+    mov 4, %l2
+    mov 8, %l3
+    taddcctv %l2, %l3, %o0
+    mov 12, %o1
+    call check
+    nop
+    inc %l1
+
+    # 124: ILLTRAP -> TT 0x010
+    set ill_tt, %l6
+    stx %g0, [%l6]
+    illtrap 0x123
+    set ill_tt, %l6
+    ldx [%l6], %o0
+    mov 0x010, %o1
+    call check
+    nop
+    inc %l1
+
+    # ---- Floating-point unit. PSTATE.PEF = 1 and FPRS.FEF = 1 enable it. ----
+    wrpr %g0, 0x314, %pstate
+    wr %g0, 4, %fprs
+
+    # 125: fadds 1.5 + 2.25 = 3.75
+    set scratch, %l2
+    set 0x3FC00000, %l3
+    stw %l3, [%l2]
+    set 0x40100000, %l3
+    stw %l3, [%l2 + 4]
+    ldf [%l2], %f0
+    ldf [%l2 + 4], %f1
+    fadds %f0, %f1, %f2
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x40700000, %o1
+    call check
+    nop
+    inc %l1
+
+    # 126: faddd 1.5 + 2.25 = 3.75
+    setx 0x3FF8000000000000, %l6, %l3
+    stx %l3, [%l2]
+    setx 0x4002000000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    lddf [%l2], %f0
+    lddf [%l2 + 8], %f2
+    faddd %f0, %f2, %f4
+    stdf %f4, [%l2 + 16]
+    ldx [%l2 + 16], %o0
+    setx 0x400E000000000000, %l6, %o1
+    call check
+    nop
+    inc %l1
+
+    # 127: faddq 1.5 + 2.25 = 3.75 (quad memory is little-endian: lo at +0, hi at +8)
+    stx %g0, [%l2]
+    setx 0x3FFF800000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    stx %g0, [%l2 + 16]
+    setx 0x4000200000000000, %l6, %l3
+    stx %l3, [%l2 + 24]
+    ldqf [%l2], %f0
+    ldqf [%l2 + 16], %f4
+    faddq %f0, %f4, %f8
+    stqf %f8, [%l2 + 32]
+    ldx [%l2 + 40], %o0
+    setx 0x4000E00000000000, %l6, %o1
+    call check
+    nop
+    ldx [%l2 + 32], %o0
+    mov 0, %o1
+    call check
+    nop
+    inc %l1
+
+    # 128: fmuld 1.5 * 2.25 = 3.375 ; fdivd 2.25 / 1.5 = 1.5
+    fmuld %f0, %f2, %f6
+    stdf %f6, [%l2 + 16]
+    ldx [%l2 + 16], %o0
+    setx 0x400B000000000000, %l6, %o1
+    call check
+    nop
+    fdivd %f2, %f0, %f6
+    stdf %f6, [%l2 + 16]
+    ldx [%l2 + 16], %o0
+    setx 0x3FF8000000000000, %l6, %o1
+    call check
+    nop
+    inc %l1
+
+    # 129: fsubs 2.25 - 1.5 = 0.75 ; fsqrts 2.25 = 1.5
+    set 0x40100000, %l3
+    stw %l3, [%l2]
+    set 0x3FC00000, %l3
+    stw %l3, [%l2 + 4]
+    ldf [%l2], %f0
+    ldf [%l2 + 4], %f1
+    fsubs %f0, %f1, %f2
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x3F400000, %o1
+    call check
+    nop
+    fsqrts %f0, %f1
+    stf %f1, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x3FC00000, %o1
+    call check
+    nop
+    inc %l1
+
+    # 130: fdivs 1.0 / 0.0 = +inf, FSR.cexc = dzc (bit 1)
+    set 0x3F800000, %l3
+    stw %l3, [%l2]
+    stw %g0, [%l2 + 4]
+    stx %g0, [%l2 + 16]
+    ldxfsr [%l2 + 16], %fsr
+    ldf [%l2], %f0
+    ldf [%l2 + 4], %f1
+    fdivs %f0, %f1, %f2
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x7F800000, %o1
+    call check
+    nop
+    stxfsr %fsr, [%l2 + 24]
+    ldx [%l2 + 24], %o0
+    and %o0, 0x1F, %o0
+    mov 2, %o1
+    call check
+    nop
+    inc %l1
+
+    # 131: 0.0 / 0.0 = default NaN 0x7FFFFFFF, cexc NV (16)
+    ldf [%l2 + 4], %f0
+    fdivs %f0, %f0, %f2
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x7FFFFFFF, %o1
+    call check
+    nop
+    stxfsr %fsr, [%l2 + 24]
+    ldx [%l2 + 24], %o0
+    and %o0, 0x1F, %o0
+    mov 16, %o1
+    call check
+    nop
+    inc %l1
+
+    # 132: fstoi 3.75 -> 3, fstoi -3.75 -> -3, fstox -3.75 -> -3 (64-bit)
+    set 0x40700000, %l3
+    stw %l3, [%l2]
+    ldf [%l2], %f0
+    fstoi %f0, %f1
+    stf %f1, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    mov 3, %o1
+    call check
+    nop
+    set 0xC0700000, %l3
+    stw %l3, [%l2]
+    ldf [%l2], %f0
+    fstoi %f0, %f1
+    stf %f1, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    mov -3, %o1
+    call check
+    nop
+    fstox %f0, %f2
+    stdf %f2, [%l2 + 16]
+    ldx [%l2 + 16], %o0
+    mov -3, %o1
+    call check
+    nop
+    inc %l1
+
+    # 133: fitos -5 -> -5.0 ; fitos 16777217 -> 16777216.0 (RN, NX)
+    mov -5, %l3
+    stw %l3, [%l2]
+    ldf [%l2], %f0
+    fitos %f0, %f1
+    stf %f1, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0xC0A00000, %o1
+    call check
+    nop
+    set 16777217, %l3
+    stw %l3, [%l2]
+    stx %g0, [%l2 + 16]
+    ldxfsr [%l2 + 16], %fsr
+    ldf [%l2], %f0
+    fitos %f0, %f1
+    stf %f1, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x4B800000, %o1
+    call check
+    nop
+    stxfsr %fsr, [%l2 + 24]
+    ldx [%l2 + 24], %o0
+    and %o0, 0x1F, %o0
+    mov 1, %o1
+    call check
+    nop
+    inc %l1
+
+    # 134: fcmpd + FBfcc + FBPfcc + FMOVcc + MOVcc %fcc0
+    setx 0x3FF8000000000000, %l6, %l3
+    stx %l3, [%l2]
+    setx 0x4002000000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    lddf [%l2], %f0
+    lddf [%l2 + 8], %f2
+    fcmpd %fcc0, %f0, %f2       # 1.5 vs 2.25 -> L (fcc0 = 1)
+    fbe %fcc0, v9_bad           # FBPfcc not taken (not equal)
+    nop
+    fbl %fcc0, t134a            # FBPfcc taken (less)
+    nop
+    ba v9_bad
+    nop
+t134a:
+    fbl t134b                   # FBfcc (implicit fcc0) taken
+    nop
+    ba v9_bad
+    nop
+t134b:
+    set 0x11111111, %l3
+    stw %l3, [%l2 + 32]
+    stw %g0, [%l2 + 36]
+    ldf [%l2 + 32], %f10
+    ldf [%l2 + 36], %f11
+    fmovsne %fcc0, %f10, %f11   # L -> NE true: f11 = 0x11111111
+    stf %f11, [%l2 + 40]
+    lduw [%l2 + 40], %o0
+    set 0x11111111, %o1
+    call check
+    nop
+    mov 9, %o0
+    movl %fcc0, 5, %o0          # taken: 5
+    mov 5, %o1
+    call check
+    nop
+    mov 9, %o0
+    movg %fcc0, 5, %o0          # not taken: stays 9
+    mov 9, %o1
+    call check
+    nop
+    inc %l1
+
+    # 135: FMOVr fmovrsz %g0, %f10, %f11 -> copies (f10=0x22222222, f11=0x11111111)
+    set 0x22222222, %l3
+    stw %l3, [%l2 + 32]
+    ldf [%l2 + 32], %f10
+    fmovrsz %g0, %f10, %f11
+    stf %f11, [%l2 + 40]
+    lduw [%l2 + 40], %o0
+    set 0x22222222, %o1
+    call check
+    nop
+    inc %l1
+
+    # 136: fsmuld 1.5f * 2.25f = 3.375d
+    set 0x3FC00000, %l3
+    stw %l3, [%l2]
+    set 0x40100000, %l3
+    stw %l3, [%l2 + 4]
+    ldf [%l2], %f0
+    ldf [%l2 + 4], %f1
+    fsmuld %f0, %f1, %f2
+    stdf %f2, [%l2 + 16]
+    ldx [%l2 + 16], %o0
+    setx 0x400B000000000000, %l6, %o1
+    call check
+    nop
+    inc %l1
+
+    # 137: fdmulq 1.5d * 2.25d = 3.375q
+    setx 0x3FF8000000000000, %l6, %l3
+    stx %l3, [%l2]
+    setx 0x4002000000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    lddf [%l2], %f0
+    lddf [%l2 + 8], %f2
+    fdmulq %f0, %f2, %f4
+    stqf %f4, [%l2 + 32]
+    ldx [%l2 + 40], %o0
+    setx 0x4000B00000000000, %l6, %o1
+    call check
+    nop
+    ldx [%l2 + 32], %o0
+    mov 0, %o1
+    call check
+    nop
+    inc %l1
+
+    # 138: fdivq 1 / 3 = 0x3FFD5555555555555555555555555555
+    stx %g0, [%l2]
+    setx 0x3FFF000000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    stx %g0, [%l2 + 16]
+    setx 0x4000800000000000, %l6, %l3
+    stx %l3, [%l2 + 24]
+    ldqf [%l2], %f0
+    ldqf [%l2 + 16], %f4
+    fdivq %f0, %f4, %f8
+    stqf %f8, [%l2 + 32]
+    ldx [%l2 + 40], %o0
+    setx 0x3FFD555555555555, %l6, %o1
+    call check
+    nop
+    ldx [%l2 + 32], %o0
+    setx 0x5555555555555555, %l6, %o1
+    call check
+    nop
+    inc %l1
+
+    # 139: fsqrtq 2.25 = 1.5 ; fsqrtq 4 = 2
+    stx %g0, [%l2]
+    setx 0x4000200000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    ldqf [%l2], %f0
+    fsqrtq %f0, %f4
+    stqf %f4, [%l2 + 32]
+    ldx [%l2 + 40], %o0
+    setx 0x3FFF800000000000, %l6, %o1
+    call check
+    nop
+    ldx [%l2 + 32], %o0
+    mov 0, %o1
+    call check
+    nop
+    stx %g0, [%l2]
+    setx 0x4001000000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    ldqf [%l2], %f0
+    fsqrtq %f0, %f4
+    stqf %f4, [%l2 + 32]
+    ldx [%l2 + 40], %o0
+    setx 0x4000000000000000, %l6, %o1
+    call check
+    nop
+    inc %l1
+
+    # 140: fqtoi 3.75 -> 3 ; fqtox -3.75 -> -3 ; fitoq -5 ; fxtoq 0x123456789A
+    stx %g0, [%l2]
+    setx 0x4000E00000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    ldqf [%l2], %f0
+    fqtoi %f0, %f1
+    stf %f1, [%l2 + 16]
+    lduw [%l2 + 16], %o0
+    mov 3, %o1
+    call check
+    nop
+    stx %g0, [%l2]
+    setx 0xC000E00000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    ldqf [%l2], %f0
+    fqtox %f0, %f2
+    stdf %f2, [%l2 + 16]
+    ldx [%l2 + 16], %o0
+    mov -3, %o1
+    call check
+    nop
+    mov -5, %l3
+    stw %l3, [%l2]
+    ldf [%l2], %f0
+    fitoq %f0, %f4
+    stqf %f4, [%l2 + 16]
+    ldx [%l2 + 24], %o0
+    setx 0xC001400000000000, %l6, %o1
+    call check
+    nop
+    ldx [%l2 + 16], %o0
+    mov 0, %o1
+    call check
+    nop
+    setx 0x123456789A, %l6, %l3
+    stx %l3, [%l2]
+    lddf [%l2], %f0
+    fxtoq %f0, %f4
+    stqf %f4, [%l2 + 16]
+    ldx [%l2 + 24], %o0
+    setx 0x402323456789A000, %l6, %o1
+    call check
+    nop
+    inc %l1
+
+    # 141: fdtos 3.375d -> 3.375s ; fqtod 3.75q -> 3.75d
+    setx 0x400B000000000000, %l6, %l3
+    stx %l3, [%l2]
+    lddf [%l2], %f0
+    fdtos %f0, %f1
+    stf %f1, [%l2 + 16]
+    lduw [%l2 + 16], %o0
+    set 0x40580000, %o1
+    call check
+    nop
+    stx %g0, [%l2]
+    setx 0x4000E00000000000, %l6, %l3
+    stx %l3, [%l2 + 8]
+    ldqf [%l2], %f0
+    fqtod %f0, %f2
+    stdf %f2, [%l2 + 16]
+    ldx [%l2 + 16], %o0
+    setx 0x400E000000000000, %l6, %o1
+    call check
+    nop
+    inc %l1
+
+    # 142: FSR.RD: 1.0 + 3*2^-25 -> 1.0 toward -inf (RD=3), 1.0+ulp toward +inf/nearest
+    setx 0xC0000000, %l6, %l3
+    stx %l3, [%l2 + 16]
+    ldxfsr [%l2 + 16], %fsr
+    set 0x3F800000, %l3
+    stw %l3, [%l2]
+    set 0x33C00000, %l3
+    stw %l3, [%l2 + 4]
+    ldf [%l2], %f0
+    ldf [%l2 + 4], %f1
+    fadds %f0, %f1, %f2
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x3F800000, %o1
+    call check
+    nop
+    stx %g0, [%l2 + 16]
+    ldxfsr [%l2 + 16], %fsr
+    fadds %f0, %f1, %f2
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x3F800001, %o1
+    call check
+    nop
+    inc %l1
+
+    # 143: FSR.TEM.NXM=1: fdivs 1/3 traps TT 0x021; handler clears FSR and retries
+    set ieee_tt, %l6
+    stx %g0, [%l6]
+    setx 0x00800000, %l6, %l3
+    stx %l3, [%l2 + 16]
+    ldxfsr [%l2 + 16], %fsr
+    set 0x40400000, %l3
+    stw %l3, [%l2 + 4]
+    ldf [%l2 + 4], %f1
+    fdivs %f0, %f1, %f2         # 1/3 inexact -> trap; retried after handler clears TEM
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x3EAAAAAB, %o1
+    call check
+    nop
+    set ieee_tt, %l6
+    ldx [%l6], %o0
+    mov 0x021, %o1
+    call check
+    nop
+    inc %l1
+
+    # 144: unaligned LDDF (TT 0x035) and STQF (TT 0x039)
+    set unal_tt, %l6
+    stx %g0, [%l6]
+    lddf [%l2 + 4], %f0
+    set unal_tt, %l6
+    ldx [%l6], %o0
+    mov 0x035, %o1
+    call check
+    nop
+    set unal_tt, %l6
+    stx %g0, [%l6]
+    stqf %f0, [%l2 + 8]
+    set unal_tt, %l6
+    ldx [%l6], %o0
+    mov 0x039, %o1
+    call check
+    nop
+    inc %l1
+
+    # 145: deprecated LDD/STD (little-endian: even reg = word at address + 4)
+    setx 0x1122334455667788, %l6, %l3
+    stx %l3, [%l2]
+    ldd [%l2], %l4
+    mov %l4, %o0
+    set 0x11223344, %o1
+    call check
+    nop
+    mov %l5, %o0
+    set 0x55667788, %o1
+    call check
+    nop
+    std %l4, [%l2 + 16]
+    ldx [%l2 + 16], %o0
+    setx 0x1122334455667788, %l6, %o1
+    call check
+    nop
+    inc %l1
+
+    # 146: fp_disabled trap (TT 0x020): FPRS.FEF = 0, then PSTATE.PEF = 0
+    # with FPRS.FEF = 1; handler sets FEF and DONE skips the instruction
+    set fpdis_tt, %l6
+    stx %g0, [%l6]
+    wr %g0, 0, %fprs
+    fadds %f0, %f1, %f2
+    set fpdis_tt, %l6
+    ldx [%l6], %o0
+    mov 0x020, %o1
+    call check
+    nop
+    wr %g0, 4, %fprs
+    wrpr %g0, 0x304, %pstate        # PEF = 0, PRIV/TLE/CLE kept
+    set fpdis_tt, %l6
+    stx %g0, [%l6]
+    fadds %f0, %f1, %f2
+    set fpdis_tt, %l6
+    ldx [%l6], %o0
+    mov 0x020, %o1
+    call check
+    nop
+    wrpr %g0, 0x314, %pstate        # restore PEF = 1
+    inc %l1
+
+    # 147: SIR in supervisor -> TT 0x004 via RED_state vector; handler returns past it
+    set sir_hit, %l6
+    stx %g0, [%l6]
+    sir 0
+    nop
+    set sir_hit, %l6
+    ldx [%l6], %o0
+    mov 1, %o1
+    call check
+    nop
+    inc %l1
+
+    # 148: NaN propagation: qNaN passthrough, sNaN priority/quieting, NV
+    set 0x7FC00123, %l3
+    stw %l3, [%l2]
+    set 0x3F800000, %l3
+    stw %l3, [%l2 + 4]
+    ldf [%l2], %f0
+    ldf [%l2 + 4], %f1
+    fadds %f0, %f1, %f2
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x7FC00123, %o1
+    call check
+    nop
+    set 0x7F800011, %l3         # sNaN rs1
+    stw %l3, [%l2]
+    set 0x7FC00234, %l3         # qNaN rs2
+    stw %l3, [%l2 + 4]
+    ldf [%l2], %f0
+    ldf [%l2 + 4], %f1
+    fadds %f0, %f1, %f2
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x7FC00011, %o1         # rs1 sNaN quieted, priority over qNaN rs2
+    call check
+    nop
+    stxfsr %fsr, [%l2 + 24]
+    ldx [%l2 + 24], %o0
+    and %o0, 0x1F, %o0
+    mov 16, %o1
+    call check
+    nop
+    set 0x7F800011, %l3         # both sNaN: rs2 wins
+    stw %l3, [%l2]
+    set 0x7F800022, %l3
+    stw %l3, [%l2 + 4]
+    ldf [%l2], %f0
+    ldf [%l2 + 4], %f1
+    fadds %f0, %f1, %f2
+    stf %f2, [%l2 + 8]
+    lduw [%l2 + 8], %o0
+    set 0x7FC00022, %o1
+    call check
+    nop
+    inc %l1
+
+    # 149: LDXFSR/LDFSR: 32-bit LDFSR clears low fields but keeps fcc1..3
+    setx 0x0000000100800000, %l6, %l3   # fcc1 = 1, TEM.NXM = 1
+    stx %l3, [%l2 + 16]
+    ldxfsr [%l2 + 16], %fsr
+    stx %g0, [%l2 + 16]
+    ldfsr [%l2 + 16], %fsr              # 32-bit load: clears cexc/aexc/fcc0/TEM/RD
+    stxfsr %fsr, [%l2 + 24]
+    ldx [%l2 + 24], %o0
+    srlx %o0, 32, %o0
+    and %o0, 0x3F, %o0
+    mov 1, %o1                          # fcc1 still set
+    call check
+    nop
+    ldx [%l2 + 24], %o0
+    set 0x0F800FFF, %l3
+    and %o0, %l3, %o0
+    mov 0, %o1                          # TEM, RD, cexc, aexc, fcc0 cleared
+    call check
+    nop
+    inc %l1
+
+    # 150: FPRS DL/DU are sticky dirty bits, set on FP register writes and
+    # cleared by WR %fprs (FEF stays writable)
+    wr %g0, 4, %fprs
+    rd %fprs, %o0
+    mov 4, %o1
+    call check
+    nop
+    fmovs %f10, %f12            # writes lower-half registers -> DL
+    rd %fprs, %o0
+    mov 5, %o1
+    call check
+    nop
+    wr %g0, 4, %fprs
+    rd %fprs, %o0
+    mov 4, %o1
+    call check
+    nop
+    fmovd %f32, %f34            # writes upper-half registers -> DU
+    rd %fprs, %o0
+    mov 6, %o1
+    call check
+    nop
+    wr %g0, 4, %fprs
+    rd %fprs, %o0
+    mov 4, %o1
+    call check
+    nop
+    inc %l1
+
+    # 151: misaligned quad register field -> fp_exception_other (TT 0x022, ftt=6)
+    set fpoth_tt, %l6
+    stx %g0, [%l6]
+    stx %g0, [%l6 + 8]
+    .byte 0x89, 0xA0, 0x08, 0x62   # FADDq: rd=f4, rs1=f0, rs2=f2 (field bit 1 set)
+    set fpoth_tt, %l6
+    ldx [%l6], %o0
+    mov 0x022, %o1
+    call check
+    nop
+    ldx [%l6 + 8], %o0
+    srlx %o0, 14, %o0
+    and %o0, 7, %o0
+    mov 6, %o1
+    call check
+    nop
+    inc %l1
+
+    # 152: reserved FPop1 opf 0x0E1 -> fp_exception_other (TT 0x022, ftt=3)
+    set fpoth_tt, %l6
+    stx %g0, [%l6]
+    stx %g0, [%l6 + 8]
+    .byte 0x81, 0xA0, 0x1C, 0x20   # FPop1: op=2, op3=0x34, opf=0x0E1 (reserved)
+    set fpoth_tt, %l6
+    ldx [%l6], %o0
+    mov 0x022, %o1
+    call check
+    nop
+    ldx [%l6 + 8], %o0
+    srlx %o0, 14, %o0
+    and %o0, 7, %o0
+    mov 3, %o1
+    call check
+    nop
+    inc %l1
+
+    # Restore PSTATE (supervisor + TLE + CLE, little-endian data) for the
+    # user-mode trap test below.
+    wrpr %g0, 0x304, %pstate
+
     # ---- User-mode trap test: RETRY into user mode (PSTATE=0x302), then
     # privileged_opcode, TA 0 and TA 1 are handled with DONE and the final
     # TA 1 handler verifies all flags and writes finisher 0. ----
@@ -1066,10 +1871,20 @@ pc_here:
 user_probe:
     rdpr %pstate, %o0             # privileged_opcode -> 0x011 handler, DONE skips
     ta 0                          # software trap 0x100
+    sir 0                         # user mode, SIR_enable = 0: NOP (must not trap)
     ta 8                          # software trap 0x108 -> final check + finisher
 user_probe_halt:
     wfi
     ba user_probe_halt
+    nop
+
+# v9_bad: used by the V9 branch tests for an unexpected path.
+v9_bad:
+    mov 0, %o0
+    mov 1, %o1
+    call check
+    nop
+    ba v9_bad
     nop
 
 # check: %o0 must equal %o1; on failure write %l1 to the finisher and halt.
@@ -1097,7 +1912,7 @@ subr:
 .org 0x8000
 .align 8
 scratch:
-    .space 128
+    .space 256
 ill_tt:
     .dword 0
 divzero_tt:
@@ -1115,6 +1930,22 @@ priv_flag:
 trap_tl:
     .dword 0
 ta1_tt:
+    .dword 0
+tag_tt:
+    .dword 0
+ieee_tt:
+    .dword 0
+fpdis_tt:
+    .dword 0
+unal_tt:
+    .dword 0
+sir_hit:
+    .dword 0
+fpoth_tt:
+    .dword 0
+fpoth_ftt:
+    .dword 0
+fpoth_tmp:
     .dword 0
 
 # ---------------- trap handlers at V9 vector addresses (TBA = 0x20000) ----------------
@@ -1145,6 +1976,66 @@ ta1_tt:
 .org 0x20680                        # TT 0x034 mem_address_not_aligned
     rdpr %tt, %g2
     set unaligned_tt, %g3
+    stx %g2, [%g3]
+    done
+
+.org 0x20080                        # RED_state SIR vector (RSTVaddr + 0x80)
+    rdpr %tt, %g2
+    cmp %g2, 4
+    bne sir_bad
+    nop
+    set sir_hit, %g3
+    mov 1, %g2
+    stx %g2, [%g3]
+    # DONE returns to TNPC; step TPC/TNPC past the trapping SIR and its delay slot.
+    rdpr %tpc, %g2
+    add %g2, 4, %g2
+    wrpr %g2, %g0, %tpc
+    rdpr %tnpc, %g2
+    add %g2, 4, %g2
+    wrpr %g2, %g0, %tnpc
+sir_bad:
+    done
+
+.org 0x20400                        # TT 0x020 fp_disabled
+    rdpr %tt, %g2
+    set fpdis_tt, %g3
+    stx %g2, [%g3]
+    wr %g0, 4, %fprs                # re-enable the FPU (FEF = 1)
+    done
+
+.org 0x20420                        # TT 0x021 fp_exception_ieee_754
+    rdpr %tt, %g2
+    set ieee_tt, %g3
+    stx %g2, [%g3]
+    stx %g0, [%g3 - 208]            # clear FSR (scratch+128 = ieee_tt-208) so retry completes
+    ldxfsr [%g3 - 208], %fsr
+    retry
+
+.org 0x20440                        # TT 0x022 fp_exception_other
+    rdpr %tt, %g2
+    set fpoth_tt, %g3
+    stx %g2, [%g3]
+    stxfsr %fsr, [%g3 + 8]          # stores FSR (incl. ftt) and zeroes ftt
+    stx %g0, [%g3 + 16]
+    ldxfsr [%g3 + 16], %fsr         # clear FSR (TEM etc.)
+    done                            # DONE skips the trapping instruction
+
+.org 0x20460                        # TT 0x023 tag_overflow
+    rdpr %tt, %g2
+    set tag_tt, %g3
+    stx %g2, [%g3]
+    done
+
+.org 0x206A0                        # TT 0x035 LDDF_mem_address_not_aligned
+    rdpr %tt, %g2
+    set unal_tt, %g3
+    stx %g2, [%g3]
+    done
+
+.org 0x20720                        # TT 0x039 STQF_mem_address_not_aligned
+    rdpr %tt, %g2
+    set unal_tt, %g3
     stx %g2, [%g3]
     done
 

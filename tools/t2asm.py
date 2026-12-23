@@ -56,6 +56,7 @@ PRIV_REGS = {
 }
 
 CC_REGS = {"%icc": 0, "%xcc": 1}
+FCC_REGS = {"%fcc0": 0, "%fcc1": 1, "%fcc2": 2, "%fcc3": 3}
 
 # Condition codes (SPARC V9 Table 36).
 COND = {
@@ -107,6 +108,68 @@ SIMD = {
     "vadd.b8": 0x00, "vsub.b8": 0x01, "vmul.b8": 0x02, "vmax.u8": 0x03,
     "vmin.u8": 0x04, "vadd.h4": 0x05, "vsub.h4": 0x06, "vadd.w2": 0x07,
     "vsub.w2": 0x08, "crc32.b": 0x09, "crc32.w": 0x0A,
+}
+
+# Floating-point condition codes (SPARC V9 Table 36, fcc test).
+FCC_COND = {
+    "a": 0x8, "n": 0x0, "u": 0x7, "g": 0x6, "ug": 0x5, "l": 0x4, "ul": 0x3,
+    "lg": 0x2, "ne": 0x1, "nz": 0x1, "e": 0x9, "z": 0x9, "ue": 0xA,
+    "ge": 0xB, "uge": 0xC, "le": 0xD, "ule": 0xE, "o": 0xF,
+}
+# Integer condition-code suffixes for FMOVcc (icc/xcc).
+INT_COND_F = {
+    "a": 0x8, "n": 0x0, "ne": 0x9, "nz": 0x9, "e": 0x1, "z": 0x1, "g": 0xA,
+    "le": 0x2, "ge": 0xB, "l": 0x3, "gu": 0xC, "geu": 0xC, "leu": 0x4,
+    "cc": 0xD, "cs": 0x5, "lu": 0x5, "pos": 0xE, "neg": 0x6, "vc": 0xF, "vs": 0x7,
+}
+# MOVcc with a floating-point condition code (%fccn).
+MOVCC_F = {
+    "mova": 0x8, "movn": 0x0, "movu": 0x7, "movg": 0x6, "movug": 0x5,
+    "movl": 0x4, "movul": 0x3, "movlg": 0x2, "movne": 0x1, "movnz": 0x1,
+    "move": 0x9, "movz": 0x9, "movue": 0xA, "movge": 0xB, "movuge": 0xC,
+    "movle": 0xD, "movule": 0xE, "movo": 0xF,
+}
+# Floating-point branches (FBfcc / FBPfcc).
+FBRANCHES = {
+    "fbn": 0x0, "fbne": 0x1, "fbnz": 0x1, "fblg": 0x2, "fbul": 0x3, "fbl": 0x4,
+    "fbug": 0x5, "fbg": 0x6, "fbu": 0x7, "fba": 0x8, "fbe": 0x9, "fbz": 0x9,
+    "fbue": 0xA, "fbge": 0xB, "fbuge": 0xC, "fble": 0xD, "fbule": 0xE, "fbo": 0xF,
+}
+# BPr and MOVr register conditions (rcond).
+BRREGS = {"brz": 1, "brlez": 2, "brlz": 3, "brnz": 5, "brgz": 6, "brgez": 7}
+MOVR = {"movrz": 1, "movre": 1, "movrlez": 2, "movrlz": 3, "movrnz": 5, "movrne": 5,
+        "movrgz": 6, "movrgez": 7}
+FPMOVR = {"e": 1, "z": 1, "lez": 2, "lz": 3, "ne": 5, "nz": 5, "gz": 6, "gez": 7}
+# Tagged arithmetic and MULScc (op3 values, format 3 ALU style).
+TAGGED = {"taddcc": 0x20, "tsubcc": 0x21, "taddcctv": 0x22, "tsubcctv": 0x23, "mulscc": 0x24}
+# FPop1 tables (opf base; format s/d/q adds 1/2/3).
+FPOP1_UN = {"fmov": 0x000, "fneg": 0x004, "fabs": 0x008, "fsqrt": 0x028}
+FPOP1_BIN = {"fadd": 0x040, "fsub": 0x044, "fmul": 0x048, "fdiv": 0x04C}
+# Two-operand FPop1 ops: mnemonic -> (opf, source format, destination format).
+# Format codes: 1=single reg, 2=double reg, 3=quad reg, "x"=64-bit int in
+# double reg, "i"=32-bit int in single reg.
+FPCONV = {
+    "fsmuld": (0x069, 1, 2), "fdmulq": (0x06E, 2, 3),
+    "fstox": (0x081, 1, "x"), "fdtox": (0x082, 2, "x"), "fqtox": (0x083, 3, "x"),
+    "fxtos": (0x084, "x", 1), "fxtod": (0x088, "x", 2), "fxtoq": (0x08C, "x", 3),
+    "fitos": (0x0C4, "i", 1), "fdtos": (0x0C6, 2, 1), "fqtos": (0x0C7, 3, 1),
+    "fitod": (0x0C8, "i", 2), "fstod": (0x0C9, 1, 2), "fqtod": (0x0CB, 3, 2),
+    "fitoq": (0x0CC, "i", 3), "fstoq": (0x0CD, 1, 3), "fdtoq": (0x0CE, 2, 3),
+    "fstoi": (0x0D1, 1, "i"), "fdtoi": (0x0D2, 2, "i"), "fqtoi": (0x0D3, 3, "i"),
+}
+# FPop2 compare ops: mnemonic -> (opf, format).
+FPOP2_CMP = {
+    "fcmps": (0x051, 1), "fcmpd": (0x052, 2), "fcmpq": (0x053, 3),
+    "fcmpes": (0x055, 1), "fcmped": (0x056, 2), "fcmpeq": (0x057, 3),
+}
+# Floating-point loads/stores: mnemonic -> (op3, register format, is_load).
+FP_LDST = {
+    "ldf": (0x20, 1, True), "ldfa": (0x30, 1, True),
+    "lddf": (0x23, 2, True), "lddfa": (0x33, 2, True),
+    "ldqf": (0x22, 3, True), "ldqfa": (0x32, 3, True),
+    "stf": (0x24, 1, False), "stfa": (0x34, 1, False),
+    "stdf": (0x27, 2, False), "stdfa": (0x37, 2, False),
+    "stqf": (0x26, 3, False), "stqfa": (0x36, 3, False),
 }
 
 IGNORED_DIRECTIVES = {".text", ".data", ".rodata", ".section", ".global", ".globl"}
@@ -340,6 +403,45 @@ def parse_cc(tok: str) -> int:
     raise AsmError(f"bad condition-code register '{tok}' (use %icc or %xcc)")
 
 
+def parse_fp(tok: str) -> int:
+    """Parse a floating-point register name, returning its 6-bit number 0..63."""
+    t = tok.strip().lower()
+    m = re.fullmatch(r"%f(\d+)", t)
+    if m and 0 <= int(m.group(1)) <= 63:
+        return int(m.group(1))
+    raise AsmError(f"bad floating-point register '{tok}'")
+
+
+def is_fp(tok: str) -> bool:
+    return bool(re.fullmatch(r"%f\d+", tok.strip().lower()))
+
+
+def fp_field(tok: str, fmt: int) -> int:
+    """Encode a floating-point register into the 5-bit instruction field (V9 5.1.4.1)."""
+    r = parse_fp(tok)
+    if fmt == 1:
+        if r > 31:
+            raise AsmError(f"single-precision register must be %f0..%f31, got '{tok}'")
+        return r
+    if fmt == 2:
+        if r & 1:
+            raise AsmError(f"double-precision register must be even, got '{tok}'")
+        return (r & 0x1E) | (r >> 5)
+    if r & 3:
+        raise AsmError(f"quad-precision register must be a multiple of 4 (f0, f4, ...), got '{tok}'")
+    return (r & 0x1C) | (r >> 5)
+
+
+def fp_fmt(ch: str) -> int:
+    return {"s": 1, "d": 2, "q": 3}[ch]
+
+
+def fp3(rd: int, op3: int, rs1: int, rs2: int, opf: int) -> int:
+    """Format 3 floating-point instruction: rd, op3, rs1/cond, opf (bits 13:5), rs2."""
+    return ((2 << 30) | ((rd & 31) << 25) | ((op3 & 63) << 19) | ((rs1 & 31) << 14) |
+            ((opf & 0x1FF) << 5) | (rs2 & 31))
+
+
 def eval_addr(addr_tok: str, symbols: dict[str, int], dot: int, dry: bool) -> tuple[int, str, int]:
     """Parse an address operand. Returns (rs1, kind, value).
 
@@ -474,6 +576,30 @@ def encode_insn(mnem_raw: str, ops: list[str], addr: int, symbols: dict[str, int
         word = ((annul & 1) << 29) | (cond << 25) | (0b010 << 22) | (disp & 0x3FFFFF)
         return [word]
 
+    if mnem in BRREGS:  # BPr: branch on integer register with prediction
+        need(2, "rs1, label")
+        rs1 = parse_reg(ops[0])
+        words_ = branch_disp(ops[1], addr, 16, symbols, dry)
+        d16 = words_ & 0xFFFF
+        word = ((annul & 1) << 29) | (BRREGS[mnem] << 25) | (0b011 << 22) | \
+               (((d16 >> 14) & 3) << 20) | ((1 if pred_taken else 0) << 19) | \
+               (rs1 << 14) | (d16 & 0x3FFF)
+        return [word]
+
+    if mnem in FBRANCHES:  # FBfcc (fcc0) or FBPfcc (fcc0..3 with ,pt/,pn)
+        cond = FBRANCHES[mnem]
+        if len(ops) == 2:
+            fcct = ops[0].strip().lower()
+            if fcct not in FCC_REGS:
+                raise AsmError(f"expected %fcc0..%fcc3, got '{ops[0]}'")
+            disp = branch_disp(ops[1], addr, 19, symbols, dry)
+            word = ((annul & 1) << 29) | (cond << 25) | (0b101 << 22) | \
+                   (FCC_REGS[fcct] << 20) | ((1 if pred_taken else 0) << 19) | (disp & 0x7FFFF)
+            return [word]
+        need(1, "label  or  %fcc0..%fcc3, label")
+        disp = branch_disp(ops[0], addr, 22, symbols, dry)
+        return [((annul & 1) << 29) | (cond << 25) | (0b110 << 22) | (disp & 0x3FFFFF)]
+
     # ---------------- CALL ----------------
     if mnem == "call":
         need(1, "label")
@@ -501,6 +627,28 @@ def encode_insn(mnem_raw: str, ops: list[str], addr: int, symbols: dict[str, int
         need(3, "rs1, reg_or_imm13, rd")
         return [alu_word(op3, parse_reg(ops[0]), ops[1], parse_reg(ops[2]), symbols, dot, dry)]
 
+    if mnem in TAGGED:
+        need(3, "rs1, reg_or_imm13, rd")
+        return [alu_word(TAGGED[mnem], parse_reg(ops[0]), ops[1], parse_reg(ops[2]), symbols, dot, dry)]
+
+    if mnem == "illtrap":
+        if not ops:
+            c22 = 0
+        else:
+            need(1, "const22")
+            c22 = eval_operand(ops[0], symbols, dot, dry)
+        if not dry and not 0 <= c22 <= 0x3FFFFF:
+            raise AsmError(f"illtrap constant out of range 0..0x3FFFFF: {c22}")
+        return [(0b000 << 22) | (c22 & 0x3FFFFF)]
+
+    if mnem == "sir":
+        if not ops:
+            simm = 0
+        else:
+            need(1, "simm13")
+            simm = imm13(ops[0], symbols, dot, dry, "SIR argument")
+        return [(2 << 30) | (15 << 25) | (0x30 << 19) | (1 << 13) | (simm & 0x1FFF)]
+
     if mnem == "popc":
         need(2, "reg_or_imm13, rd")
         rd = parse_reg(ops[1])
@@ -524,19 +672,41 @@ def encode_insn(mnem_raw: str, ops: list[str], addr: int, symbols: dict[str, int
         word = ((2) << 30) | (rd << 25) | (op3 << 19) | (rs1 << 14) | (1 << 13) | (x << 12) | (cnt & 0x3F)
         return [word]
 
-    # ---------------- MOVcc ----------------
-    if mnem in MOVCC:
-        need(3, "%icc|%xcc, reg_or_imm11, rd")
-        cc = parse_cc(ops[0])
-        cond = MOVCC[mnem]
+    # ---------------- MOVcc (integer or floating-point cc) ----------------
+    if mnem in MOVCC or mnem in MOVCC_F:
+        need(3, "%icc|%xcc|%fccN, reg_or_imm11, rd")
+        cctok = ops[0].strip().lower()
         rd = parse_reg(ops[2])
-        base = (2 << 30) | (rd << 25) | (0x2C << 19) | (1 << 18) | (cond << 14) | (cc << 12)
+        if cctok in FCC_REGS:
+            if mnem not in MOVCC_F:
+                raise AsmError(f"'{mnem}' is not a floating-point condition-code move")
+            cond = MOVCC_F[mnem]
+            base = (2 << 30) | (rd << 25) | (0x2C << 19) | (cond << 14) | (FCC_REGS[cctok] << 11)
+        else:
+            if mnem not in MOVCC:
+                raise AsmError(f"'{mnem}' is not an integer condition-code move (use %icc or %xcc)")
+            cc = parse_cc(ops[0])
+            cond = MOVCC[mnem]
+            base = (2 << 30) | (rd << 25) | (0x2C << 19) | (1 << 18) | (cond << 14) | (cc << 12)
         if is_reg(ops[1]):
             return [base | parse_reg(ops[1])]
         v = eval_operand(ops[1], symbols, dot, dry)
         if not dry and not -1024 <= v <= 1023:
             raise AsmError(f"MOVcc immediate does not fit in signed 11 bits: {v}")
         return [base | (1 << 13) | (v & 0x7FF)]
+
+    # ---------------- MOVr (deprecated) ----------------
+    if mnem in MOVR:
+        need(3, "rs1, reg_or_imm10, rd")
+        rs1 = parse_reg(ops[0])
+        rd = parse_reg(ops[2])
+        base = (2 << 30) | (rd << 25) | (0x2F << 19) | (rs1 << 14) | (MOVR[mnem] << 10)
+        if is_reg(ops[1]):
+            return [base | parse_reg(ops[1])]
+        v = eval_operand(ops[1], symbols, dot, dry)
+        if not dry and not -512 <= v <= 511:
+            raise AsmError(f"MOVr immediate does not fit in signed 10 bits: {v}")
+        return [base | (1 << 13) | (v & 0x3FF)]
 
     # ---------------- Memory: loads and stores ----------------
     if mnem in LOADS:
@@ -644,6 +814,105 @@ def encode_insn(mnem_raw: str, ops: list[str], addr: int, symbols: dict[str, int
                 raise AsmError("atomic offset out of range [-4096, 4095]")
             return [fmt3(3, rd, op3, rs1, 1, val & 0x1FFF)]
         rs2 = val if kind == "reg" else 0
+        return [fmt3(3, rd, op3, rs1, 0, (asi << 5) | rs2)]
+
+    # ---------------- Deprecated LDD / STD (8 bytes, even register pair) ----------------
+    if mnem in ("ldd", "ldda", "std", "stda"):
+        is_ld = mnem.startswith("ld")
+        ld_alt = mnem.endswith("a")
+        op3 = (0x03 if is_ld else 0x07) | (0x10 if ld_alt else 0)
+        if is_ld:
+            if not ld_alt:
+                need(2, "[address], rd")
+                rd = parse_reg(ops[1]); atok = ops[0]; asi_tok = None
+            else:
+                need(3, "[address], %asi|imm_asi, rd")
+                rd = parse_reg(ops[2]); atok = ops[0]; asi_tok = ops[1]
+        else:
+            if not ld_alt:
+                need(2, "rd, [address]")
+                rd = parse_reg(ops[0]); atok = ops[1]; asi_tok = None
+            else:
+                need(3, "rd, [address], %asi|imm_asi")
+                rd = parse_reg(ops[0]); atok = ops[1]; asi_tok = ops[2]
+        if rd & 1:
+            raise AsmError("ldd/std need an even register number")
+        rs1, kind, val = eval_addr(atok, symbols, dot, dry)
+        if not ld_alt:
+            if kind == "reg":
+                return [fmt3(3, rd, op3, rs1, 0, val)]
+            if not dry and not -4096 <= val <= 4095:
+                raise AsmError(f"doubleword offset out of range [-4096, 4095]: {val}")
+            return [fmt3(3, rd, op3, rs1, 1, val & 0x1FFF)]
+        asi_is_reg, asi = parse_alt_asi(asi_tok, symbols, dot, dry)
+        if asi_is_reg:
+            if kind == "reg":
+                raise AsmError("alternate load/store with %asi needs an immediate displacement")
+            if not dry and not -4096 <= val <= 4095:
+                raise AsmError(f"doubleword offset out of range [-4096, 4095]: {val}")
+            return [fmt3(3, rd, op3, rs1, 1, val & 0x1FFF)]
+        rs2 = val if kind == "reg" else 0
+        if kind == "imm" and not dry and val != 0:
+            raise AsmError("alternate load/store with an immediate ASI needs [reg] or [reg + reg] address")
+        return [fmt3(3, rd, op3, rs1, 0, (asi << 5) | rs2)]
+
+    # ---------------- Floating-point loads, stores, FSR access ----------------
+    if mnem in ("ldfsr", "ldxfsr", "stfsr", "stxfsr") or \
+            (mnem in ("ld", "ldx", "st", "stx") and any(o.strip().lower() == "%fsr" for o in ops)):
+        is_ld = mnem.startswith("ld")
+        is_x = mnem in ("ldx", "stx", "ldxfsr", "stxfsr")
+        op3 = 0x21 if is_ld else 0x25
+        if is_ld:
+            need(2, "[address], %fsr")
+            if ops[1].strip().lower() != "%fsr":
+                raise AsmError(f"{mnem} destination must be %fsr")
+            rs1, kind, val = eval_addr(ops[0], symbols, dot, dry)
+        else:
+            need(2, "%fsr, [address]")
+            if ops[0].strip().lower() != "%fsr":
+                raise AsmError(f"{mnem} source must be %fsr")
+            rs1, kind, val = eval_addr(ops[1], symbols, dot, dry)
+        rd = 1 if is_x else 0
+        if kind == "reg":
+            return [fmt3(3, rd, op3, rs1, 0, val)]
+        if not dry and not -4096 <= val <= 4095:
+            raise AsmError(f"FSR load/store offset out of range [-4096, 4095]: {val}")
+        return [fmt3(3, rd, op3, rs1, 1, val & 0x1FFF)]
+
+    if mnem in FP_LDST:
+        op3, fmt_, is_ld = FP_LDST[mnem]
+        ld_alt = mnem.endswith("a")
+        if is_ld:
+            if not ld_alt:
+                need(2, "[address], freg")
+                rd = fp_field(ops[1], fmt_); atok = ops[0]; asi_tok = None
+            else:
+                need(3, "[address], %asi|imm_asi, freg")
+                rd = fp_field(ops[2], fmt_); atok = ops[0]; asi_tok = ops[1]
+        else:
+            if not ld_alt:
+                need(2, "freg, [address]")
+                rd = fp_field(ops[0], fmt_); atok = ops[1]; asi_tok = None
+            else:
+                need(3, "freg, [address], %asi|imm_asi")
+                rd = fp_field(ops[0], fmt_); atok = ops[1]; asi_tok = ops[2]
+        rs1, kind, val = eval_addr(atok, symbols, dot, dry)
+        if not ld_alt:
+            if kind == "reg":
+                return [fmt3(3, rd, op3, rs1, 0, val)]
+            if not dry and not -4096 <= val <= 4095:
+                raise AsmError(f"FP load/store offset out of range [-4096, 4095]: {val}")
+            return [fmt3(3, rd, op3, rs1, 1, val & 0x1FFF)]
+        asi_is_reg, asi = parse_alt_asi(asi_tok, symbols, dot, dry)
+        if asi_is_reg:
+            if kind == "reg":
+                raise AsmError("alternate FP load/store with %asi needs an immediate displacement")
+            if not dry and not -4096 <= val <= 4095:
+                raise AsmError(f"FP load/store offset out of range [-4096, 4095]: {val}")
+            return [fmt3(3, rd, op3, rs1, 1, val & 0x1FFF)]
+        rs2 = val if kind == "reg" else 0
+        if kind == "imm" and not dry and val != 0:
+            raise AsmError("alternate FP load/store with an immediate ASI needs [reg] or [reg + reg] address")
         return [fmt3(3, rd, op3, rs1, 0, (asi << 5) | rs2)]
 
     # ---------------- Jumps, save/restore, system ----------------
@@ -782,6 +1051,79 @@ def encode_insn(mnem_raw: str, ops: list[str], addr: int, symbols: dict[str, int
         if not dry and not 0 <= n <= 2:
             raise AsmError("hint number must be 0, 1 or 2")
         return [fmt3(2, 0, 0x36, 0, 1, 0x110 + (n & 3))]
+
+    # ---------------- Floating-point arithmetic (FPop1 / FPop2) ----------------
+    if mnem[-1:] in ("s", "d", "q"):
+        base = mnem[:-1]
+        if base in FPOP1_UN:
+            fmt_ = fp_fmt(mnem[-1])
+            opf = FPOP1_UN[base] + fmt_
+            need(2, "freg_rs2, freg_rd")
+            return [fp3(fp_field(ops[1], fmt_), 0x34, 0, fp_field(ops[0], fmt_), opf)]
+        if base in FPOP1_BIN:
+            fmt_ = fp_fmt(mnem[-1])
+            opf = FPOP1_BIN[base] + fmt_
+            need(3, "freg_rs1, freg_rs2, freg_rd")
+            return [fp3(fp_field(ops[2], fmt_), 0x34, fp_field(ops[0], fmt_), fp_field(ops[1], fmt_), opf)]
+
+    if mnem in ("fsmuld", "fdmulq"):
+        opf, sf, df = FPCONV[mnem]
+        need(3, "freg_rs1, freg_rs2, freg_rd")
+        return [fp3(fp_field(ops[2], df), 0x34, fp_field(ops[0], sf), fp_field(ops[1], sf), opf)]
+
+    if mnem in FPCONV:
+        opf, sf, df = FPCONV[mnem]
+        need(2, "freg_rs2, freg_rd")
+
+        def conv_reg(tok: str, kind) -> int:
+            if kind == "x":
+                return fp_field(tok, 2)
+            if kind == "i":
+                return fp_field(tok, 1)
+            return fp_field(tok, kind)
+
+        return [fp3(conv_reg(ops[1], df), 0x34, 0, conv_reg(ops[0], sf), opf)]
+
+    if mnem in FPOP2_CMP:
+        opf, fmt_ = FPOP2_CMP[mnem]
+        need(3, "%fcc0..%fcc3, freg_rs1, freg_rs2")
+        fcct = ops[0].strip().lower()
+        if fcct not in FCC_REGS:
+            raise AsmError(f"expected %fcc0..%fcc3, got '{ops[0]}'")
+        return [fp3(FCC_REGS[fcct], 0x35, fp_field(ops[1], fmt_), fp_field(ops[2], fmt_), opf)]
+
+    if mnem.startswith("fmovr") and len(mnem) >= 7 and mnem[5] in "sdq" and mnem[6:] in FPMOVR:
+        fmt_ = fp_fmt(mnem[5])
+        rcond = FPMOVR[mnem[6:]]
+        need(3, "rs1, freg_rs2, freg_rd")
+        rs1 = parse_reg(ops[0])
+        rs2 = fp_field(ops[1], fmt_)
+        rd = fp_field(ops[2], fmt_)
+        return [fp3(rd, 0x35, rs1, rs2, (rcond << 5) | (fmt_ + 4))]  # FMOVr fmt = 5/6/7
+
+    if mnem.startswith("fmov") and len(mnem) >= 7 and mnem[4] in "sdq":
+        fmt_ = fp_fmt(mnem[4])
+        suffix = mnem[5:]
+        need(3, "%icc|%xcc|%fccN, freg_rs2, freg_rd")
+        cctok = ops[0].strip().lower()
+        if cctok in FCC_REGS:
+            if suffix not in FCC_COND:
+                raise AsmError(f"bad floating-point condition '{suffix}' in '{mnem_raw}'")
+            cond = FCC_COND[suffix]
+            opf_cc = FCC_REGS[cctok]
+        else:
+            if suffix not in INT_COND_F:
+                raise AsmError(f"bad integer condition '{suffix}' in '{mnem_raw}'")
+            cond = INT_COND_F[suffix]
+            if cctok == "%icc":
+                opf_cc = 4
+            elif cctok == "%xcc":
+                opf_cc = 6
+            else:
+                raise AsmError(f"expected %icc, %xcc or %fcc0..%fcc3, got '{ops[0]}'")
+        rs2 = fp_field(ops[1], fmt_)
+        rd = fp_field(ops[2], fmt_)
+        return [fp3(rd, 0x35, cond, rs2, (opf_cc << 6) | fmt_)]
 
     # ---------------- Synthetic instructions ----------------
     if mnem == "mov":
