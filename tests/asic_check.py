@@ -613,41 +613,99 @@ def check(artifact_dir: Path) -> list[str]:
             "Netlists match uniquely." not in lvs_text):
         fail("lvs.netgen.rpt does not report a unique circuit match")
     mfg_text = need_report("manufacturability.rpt").read_text()
-    for required in ("DRC\nPassed", "LVS\nPassed", "Antenna\nFailed",
-                     "Pin violations: 2844", "Net violations: 1158"):
+    for required in ("* DRC\nPassed", "* LVS\nPassed", "* Antenna\nPassed"):
         if required not in mfg_text:
             fail(f"manufacturability.rpt missing expected status {required!r}")
+    if "Antenna\nFailed" in mfg_text:
+        fail("manufacturability.rpt reports an antenna failure")
     fm = json.loads(need_report("final_metrics.json").read_text())
     zero_metrics = (
         "route__drc_errors", "magic__drc_error__count",
         "klayout__drc_error__count", "design__xor_difference__count",
+        "magic__illegal_overlap__count",
         "design__lvs_error__count", "design__lvs_device_difference__count",
         "design__lvs_net_difference__count", "design__lvs_unmatched_device__count",
         "design__lvs_unmatched_net__count", "design__lvs_unmatched_pin__count",
-        "design__instance__count__macros",
+        "design__instance__count__macros", "design__instance__count__padcells",
+        "design__disconnected_pin__count", "design__critical_disconnected_pin__count",
+        "antenna__violating__nets", "antenna__violating__pins",
     )
     for key in zero_metrics:
         if fm.get(key) != 0:
             fail(f"final_metrics.json {key} is not zero")
+    # The PDN checker ran in the full flow (metric 0); resumed signoff tails may
+    # not carry the metric. If it is present, it must be zero.
+    if "design__power_grid_violation__count" in fm and fm["design__power_grid_violation__count"] != 0:
+        fail("final_metrics.json design__power_grid_violation__count is not zero")
+    if fm.get("flow__errors__count", 0) != 0:
+        fail("final_metrics.json flow__errors__count is not zero")
     if (fm.get("antenna__violating__nets") != signoff["antenna"].get("violating_nets") or
             fm.get("antenna__violating__pins") != signoff["antenna"].get("violating_pins")):
         fail("manifest antenna counts do not match final_metrics.json")
+    if signoff["antenna"].get("violating_nets") != 0 or signoff["antenna"].get("violating_pins") != 0:
+        fail("manifest antenna signoff is not clean")
     if (signoff["drc"].get("magic_drc_errors") != 0 or
             signoff["drc"].get("klayout_drc_errors") != 0 or
             signoff["drc"].get("detailed_route_drc_errors") != 0 or
             signoff["drc"].get("xor_differences") != 0):
         fail("manifest DRC/XOR signoff is not clean")
+    if die.get("clock_period_ns") != 80.0 or die.get("clock_frequency_mhz") != 12.5:
+        fail("manifest must describe the 80 ns / 12.5 MHz signoff clock")
+    if die.get("implementation_target_clock_period_ns") != 50.0:
+        fail("manifest must disclose the 50 ns (20 MHz) implementation target")
+    if die.get("synth_parameters") != ["NUM_STRANDS=4"]:
+        fail("manifest must describe the 4-strand P-core synthesis")
+    if fm.get("design__instance__count") != die.get("placed_instances_total"):
+        fail("placed instance count does not match final_metrics.json")
+    if fm.get("design__instance__count__stdcell") != die.get("stdcell_instances_including_tap_buffer_logic"):
+        fail("stdcell instance count does not match final_metrics.json")
+    if fm.get("design__instance__count__class:fill_cell") != die.get("fill_decap_cell_instances"):
+        fail("fill cell count does not match final_metrics.json")
+    if not math.isclose(fm.get("design__instance__utilization__stdcell", -1),
+                        die.get("stdcell_utilization", -2), rel_tol=1e-4, abs_tol=1e-6):
+        fail("stdcell utilization does not match final_metrics.json")
+    if not math.isclose(fm.get("design__die__area", -1), die.get("die_area_um2", -2), rel_tol=1e-6):
+        fail("die area does not match final_metrics.json")
+    if not math.isclose(fm.get("design__core__area", -1), die.get("core_area_um2", -2), rel_tol=1e-6):
+        fail("core area does not match final_metrics.json")
+    if (fm.get("route__wirelength") != die.get("routed_wirelength_um") or
+            fm.get("route__vias") != die.get("routed_vias")):
+        fail("routed wirelength/via count does not match final_metrics.json")
     if "DEF/LEF" not in str(signoff["lvs"].get("extraction", "")):
         fail("manifest must disclose that LVS used DEF/LEF SPICE extraction")
-    timing_status = str(signoff["timing"].get("status", "")).upper()
-    timing_post = str(signoff["timing"].get("postroute", "")).upper()
-    if "PRE-PNR" not in timing_status or "NOT RUN" not in timing_post:
-        fail("manifest must disclose that post-route timing was not run")
+    timing = signoff["timing"]
+    if "POST-ROUTE" not in str(timing.get("status", "")).upper():
+        fail("manifest timing status must report post-route STA")
+    corners = timing.get("postroute_corners") or []
+    if len(corners) < 3:
+        fail("manifest must list at least three post-route STA corners")
     tm = json.loads(need_report("timing_prepnr_metrics.json").read_text())
-    if tm.get("timing__setup_vio__count") != 0 or tm.get("timing__hold_vio__count") != 0:
-        fail("pre-PnR timing metrics contain setup/hold violations")
-    if not (tm.get("timing__setup__ws", -1) > 0 and tm.get("timing__hold__ws", -1) > 0):
-        fail("pre-PnR timing slack is not positive")
+    pm = json.loads(need_report("timing_postroute_metrics.json").read_text())
+    for label, metrics, prefix in (("pre-PnR", tm, "prepnr"), ("post-route", pm, "postroute")):
+        if metrics.get("timing__setup_vio__count") != 0 or metrics.get("timing__hold_vio__count") != 0:
+            fail(f"{label} timing metrics contain setup/hold violations")
+        if not (metrics.get("timing__setup__ws", -1) > 0 and metrics.get("timing__hold__ws", -1) > 0):
+            fail(f"{label} timing slack is not positive")
+        setup_map = timing.get(f"{prefix}_setup_worst_slack_ns", {})
+        hold_map = timing.get(f"{prefix}_hold_worst_slack_ns", {})
+        for corner in corners:
+            for kind, mapping in (("setup", setup_map), ("hold", hold_map)):
+                vios = metrics.get(f"timing__{kind}_vio__count__corner:{corner}")
+                value = metrics.get(f"timing__{kind}__ws__corner:{corner}")
+                if vios != 0:
+                    fail(f"{label} {kind} violations at {corner}: {vios}")
+                if value is None or value <= 0:
+                    fail(f"{label} {kind} slack missing or non-positive at {corner}: {value}")
+                if corner not in mapping or not math.isclose(mapping[corner], value,
+                                                             rel_tol=1e-4, abs_tol=1e-5):
+                    fail(f"manifest {label} {kind} slack does not match metrics at {corner}")
+    if timing.get("postroute_setup_violations") != 0 or timing.get("postroute_hold_violations") != 0:
+        fail("manifest post-route timing violations are not zero")
+    if timing.get("prepnr_setup_violations") != 0 or timing.get("prepnr_hold_violations") != 0:
+        fail("manifest pre-PnR timing violations are not zero")
+    for metric_key in ("design__max_slew_violation__count", "design__max_cap_violation__count"):
+        if fm.get(metric_key) != pm.get(metric_key):
+            fail(f"{metric_key} in final_metrics.json does not match post-route metrics")
     dr = json.loads(need_report("detailed_routing_metrics.json").read_text())
     if dr.get("route__drc_errors") != 0:
         fail("detailed_routing_metrics.json route__drc_errors is not zero")
@@ -657,16 +715,222 @@ def check(artifact_dir: Path) -> list[str]:
         fail("disconnected_pins_metrics.json reports disconnected pins")
     if "Total XOR differences: 0" not in need_report("klayout_xor.log").read_text():
         fail("klayout_xor.log does not report zero XOR differences")
+    synth = json.loads(need_report("synthesis_metrics.json").read_text())
+    if (synth.get("design__instance_unmapped__count") != 0 or
+            synth.get("synthesis__check_error__count") != 0 or
+            synth.get("design__lint_error__count") != 0 or
+            synth.get("design__inferred_latch__count") != 0):
+        fail("synthesis_metrics.json reports unmapped cells, check errors, lint errors or latches")
     lines.append(f"PASS  Manifest, inputs and {len(reports)} archived reports match; "
-                 f"report contents confirm DRC 0, XOR 0, LVS match, antenna failure "
-                 f"and pre-PnR-only timing; {len(man['limits'])} documented limits")
+                 f"report contents confirm DRC 0, XOR 0, LVS match, clean antenna "
+                 f"and clean 3-corner post-route timing; {len(man['limits'])} documented limits")
+    return lines
+
+
+# LibreLane 3.1 uses dotted/hyphenated report names; archived reports use
+# the canonical underscore names checked by the die manifest.
+REPORT_ALIASES = {
+    "klayout_drc.json": ("drc.klayout.json", "klayout_drc.json"),
+    "klayout_drc.lyrdb": ("drc.klayout.lyrdb", "klayout_drc.lyrdb"),
+    "magic_drc.lyrdb": ("drc.magic.lyrdb", "magic_drc.lyrdb"),
+    "klayout_xor.log": ("klayout-xor.log", "klayout_xor.log"),
+}
+
+
+def _find_report(run_dir: Path, name: str) -> Path:
+    for candidate in REPORT_ALIASES.get(name, (name,)):
+        matches = sorted(p for p in run_dir.rglob(candidate) if p.is_file())
+        if matches:
+            return matches[0]
+    fail(f"required build report missing: {name}")
+
+
+def _load_step_metrics(step_dir: Path) -> dict:
+    state_path = step_dir / "state_out.json"
+    if state_path.is_file():
+        data = json.loads(state_path.read_text())
+        if isinstance(data, dict) and isinstance(data.get("metrics"), dict):
+            return data["metrics"]
+    metrics_path = step_dir / "metrics.json"
+    if metrics_path.is_file():
+        data = json.loads(metrics_path.read_text())
+        if isinstance(data, dict):
+            return data
+    fail(f"no metrics found in {step_dir}")
+
+
+def check_flowrun(run_dir: Path, manifest_path: Path | None = None) -> list[str]:
+    """Validate a fresh LibreLane flow run (used by GitHub Actions CI)."""
+    lines = []
+    run_dir = run_dir.resolve()
+    final_dir = run_dir / "final"
+    if not final_dir.is_dir():
+        fail(f"missing final output directory {final_dir}")
+
+    gds_path = final_dir / "gds" / "kestrel_t2m_core.gds"
+    if not gds_path.is_file():
+        fail(f"missing final GDS {gds_path}")
+    gds_bytes = gds_path.read_bytes()
+    if len(gds_bytes) < 5_000_000:
+        fail(f"final GDS is unexpectedly small ({len(gds_bytes)} bytes)")
+    parsed = parse_gds(gds_bytes)
+    top = "kestrel_t2m_core"
+    if parsed["library"] != top:
+        fail(f"unexpected library {parsed['library']!r}")
+    if top not in parsed["structures"]:
+        fail(f"missing top cell {top}")
+    if not (math.isclose(parsed["user_unit"], 0.001, rel_tol=1e-12) and
+            math.isclose(parsed["unit_m"], 1e-9, rel_tol=1e-12)):
+        fail("unexpected GDS units")
+    leaf_cells = [n for n in parsed["structures"] if n != top]
+    if len(leaf_cells) < 10:
+        fail(f"too few standard-cell leaf structures ({len(leaf_cells)})")
+    for name in leaf_cells:
+        low = name.lower()
+        if (not name.startswith("sky130_fd_sc_hd__") or
+                any(tok in low for tok in ("sram", "fpga", "macro", "ram_"))):
+            fail(f"non-standard-cell structure {name!r}: macros/SRAM/FPGA are not allowed")
+    for name, st in parsed["structures"].items():
+        for el in st["elements"]:
+            if el[0] in ("sref", "aref") and el[1] not in leaf_cells:
+                fail(f"{name!r} references non-standard-cell structure {el[1]!r}")
+    top_counts = parsed["structures"][top]["counts"]
+    if top_counts["srefs"] < 10_000:
+        fail(f"top cell has too few placed instances ({top_counts['srefs']})")
+    b = geometry_bounds(parsed, top)
+    b_um = tuple(round(v * parsed["user_unit"], 4) for v in b)
+    width_um = (b[2] - b[0]) * parsed["user_unit"]
+    height_um = (b[3] - b[1]) * parsed["user_unit"]
+    area_mm2 = width_um * height_um / 1e6
+    if not (width_um > 200 and height_um > 200 and 0.1 < area_mm2 < 100):
+        fail(f"implausible die bounds {b_um} ({width_um:.2f} x {height_um:.2f} um)")
+    all_counts, bound_instances = flattened_layer_counts(parsed, top)
+    render_elements = sum(
+        v for k, v in all_counts.items()
+        if (int(k.split("/")[0]), int(k.split("/")[1])) in RENDER_LAYERS)
+    if render_elements == 0:
+        fail("fresh GDS has no renderable Sky130 layers")
+    gds_sha = hashlib.sha256(gds_bytes).hexdigest()
+    lines.append(f"PASS  Fresh GDSII: {parsed['library']} v{parsed['version']}, "
+                 f"{len(parsed['structures'])} structures, {len(gds_bytes):,} bytes, "
+                 f"{len(all_counts)} layer/datatype pairs, sha256 {gds_sha}")
+    lines.append(f"PASS  Fresh GDS hierarchy: {bound_instances:,} boundary instances, "
+                 f"top {top_counts['srefs']:,} SREFs, bounds {b_um} um "
+                 f"({width_um:.2f} x {height_um:.2f} um, {area_mm2:.3f} mm2)")
+    lines.append(f"PASS  No macros/SRAM/FPGA: {len(leaf_cells)} leaf structures, all "
+                 f"sky130_fd_sc_hd__ standard cells; all SREF/AREF targets are standard cells")
+
+    metrics_path = final_dir / "metrics.json"
+    if not metrics_path.is_file():
+        metrics_path = run_dir / "metrics.json"
+    if not metrics_path.is_file():
+        fail(f"missing final metrics.json under {run_dir}")
+    fm = json.loads(metrics_path.read_text())
+    zero_metrics = [
+        "route__drc_errors",
+        "magic__drc_error__count",
+        "klayout__drc_error__count",
+        "design__xor_difference__count",
+        "magic__illegal_overlap__count",
+        "design__lvs_error__count",
+        "design__lvs_device_difference__count",
+        "design__lvs_net_difference__count",
+        "design__lvs_unmatched_device__count",
+        "design__lvs_unmatched_net__count",
+        "design__lvs_unmatched_pin__count",
+        "design__instance__count__macros",
+        "design__disconnected_pin__count",
+        "design__critical_disconnected_pin__count",
+        "antenna__violating__nets",
+        "antenna__violating__pins",
+    ]
+    for key in zero_metrics:
+        if key not in fm:
+            fail(f"final metrics missing {key}")
+        if fm[key] != 0:
+            fail(f"final metrics {key} = {fm[key]}, expected 0")
+    if "design__power_grid_violation__count" in fm and fm["design__power_grid_violation__count"] != 0:
+        fail("final metrics design__power_grid_violation__count is not zero")
+    if fm.get("flow__errors__count", 0) != 0:
+        fail(f"final metrics flow__errors__count = {fm.get('flow__errors__count')}")
+    lines.append("PASS  Final metrics: detailed-route DRC, Magic DRC, KLayout DRC, XOR, "
+                 "LVS, illegal overlaps, disconnected pins, PDN, macros and antenna are all 0")
+
+    post_dirs = sorted(p for p in run_dir.iterdir()
+                       if p.is_dir() and p.name.endswith("-openroad-stapostpnr"))
+    if not post_dirs:
+        fail("OpenROAD.STAPostPNR step directory not found: post-route STA did not run")
+    post_dir = post_dirs[-1]
+    pm = _load_step_metrics(post_dir)
+    corners = ["nom_tt_025C_1v80", "max_ss_100C_1v60", "min_ff_n40C_1v95"]
+    timing_lines = []
+    for corner in corners:
+        if not (post_dir / corner).is_dir():
+            fail(f"post-route STA corner directory missing: {corner}")
+        setup_vios = pm.get(f"timing__setup_vio__count__corner:{corner}")
+        hold_vios = pm.get(f"timing__hold_vio__count__corner:{corner}")
+        setup_ws = pm.get(f"timing__setup__ws__corner:{corner}")
+        hold_ws = pm.get(f"timing__hold__ws__corner:{corner}")
+        if None in (setup_vios, hold_vios, setup_ws, hold_ws):
+            fail(f"post-route STA metrics missing for corner {corner}")
+        if setup_vios != 0 or hold_vios != 0:
+            fail(f"post-route timing violations at {corner}: setup {setup_vios}, hold {hold_vios}")
+        if not (setup_ws > 0 and hold_ws > 0):
+            fail(f"post-route negative slack at {corner}: setup {setup_ws}, hold {hold_ws}")
+        timing_lines.append(f"{corner} setup WS {setup_ws:.3f} ns / hold WS {hold_ws:.3f} ns")
+    slew = pm.get("design__max_slew_violation__count")
+    cap = pm.get("design__max_cap_violation__count")
+    lines.append("PASS  Post-route STA (OpenROAD.STAPostPNR, 3 corners): 0 setup/hold violations; "
+                 + "; ".join(timing_lines))
+    lines.append(f"INFO  Post-route DRV counts: max slew violations {slew}, max cap violations {cap}")
+
+    mfg_text = _find_report(run_dir, "manufacturability.rpt").read_text()
+    for required in ("* DRC\nPassed", "* LVS\nPassed", "* Antenna\nPassed"):
+        if required not in mfg_text:
+            fail(f"manufacturability.rpt missing expected status {required!r}")
+    lvs_text = _find_report(run_dir, "lvs.netgen.rpt").read_text()
+    if ("Final result: Circuits match uniquely." not in lvs_text or
+            "Netlists match uniquely." not in lvs_text):
+        fail("lvs.netgen.rpt does not report a unique circuit match")
+    xor_text = _find_report(run_dir, "klayout_xor.log").read_text()
+    if "Total XOR differences: 0" not in xor_text:
+        fail("klayout_xor.log does not report zero XOR differences")
+    klayout = json.loads(_find_report(run_dir, "klayout_drc.json").read_text())
+    if not klayout or len(klayout) < 100 or any(int(v) != 0 for v in klayout.values()):
+        fail("klayout_drc.json reports nonzero violations or too few rules")
+    magic_root = ET.parse(_find_report(run_dir, "magic_drc.lyrdb")).getroot()
+    if magic_root.findall(".//item"):
+        fail("magic_drc.lyrdb contains violations")
+    lines.append(f"PASS  Signoff reports: manufacturability DRC/LVS/Antenna Passed, "
+                 f"LVS unique match, XOR 0, KLayout DRC 0 across {len(klayout)} rules, Magic DRC 0")
+
+    if manifest_path is not None:
+        man = json.loads(manifest_path.read_text())
+        g = man.get("gds", {})
+        if g.get("top_cell") != top or g.get("library") != parsed["library"]:
+            fail("fresh GDS top cell/library differs from committed manifest")
+        man_bounds = tuple(g.get("bounds_um", []))
+        if len(man_bounds) != 4 or any(abs(a - c) > 0.011 for a, c in zip(b_um, man_bounds)):
+            fail(f"fresh GDS bounds {b_um} differ from committed manifest {man_bounds}")
+        lines.append(f"PASS  Fresh GDS matches committed manifest top cell, library and "
+                     f"die bounds {man_bounds} um")
     return lines
 
 
 def main(argv: list[str]) -> int:
-    artifact_dir = Path(argv[1]) if len(argv) > 1 else Path("die")
     try:
-        lines = check(artifact_dir)
+        if len(argv) > 1 and argv[1] == "flowrun":
+            if len(argv) < 3:
+                fail("usage: asic_check.py flowrun <run_dir> [manifest.json]")
+            run_dir = Path(argv[2])
+            manifest = Path(argv[3]) if len(argv) > 3 else None
+            lines = check_flowrun(run_dir, manifest)
+        elif len(argv) > 1 and argv[1] != "die" and not Path(argv[1]).is_dir():
+            fail(f"unknown mode {argv[1]!r} (use 'die' or 'flowrun')")
+        else:
+            artifact_dir = (Path("die") if len(argv) <= 1 or argv[1] == "die"
+                            else Path(argv[1]))
+            lines = check(artifact_dir)
     except (CheckError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
         print(f"FAIL  {exc}", file=sys.stderr)
         return 1

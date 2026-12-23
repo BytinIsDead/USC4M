@@ -1,7 +1,9 @@
 # Timing constraints for the Thingmabob Kestrel T2M core PnR.
 # The RTL prototype is a two-cycle-per-instruction, unpipelined core with a
-# 64-bit multiplier and a large flat register file. 100 ns (10 MHz) is a
-# conservative target for this Sky130 HD implementation, not a silicon claim.
+# 64-bit multiplier and a large flat register file. Physical implementation
+# started at a 50 ns (20 MHz) target; post-route SS STA at 50 ns showed a
+# -21.36 ns setup violation. The signed-off clock is 80 ns (12.5 MHz) with
+# 16 ns IO delays; setup and hold pass all three corners. Not a silicon claim.
 
 set clock_port __VIRTUAL_CLK__
 if { [info exists ::env(CLOCK_PORT)] } {

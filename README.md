@@ -16,7 +16,7 @@
 | Kernel | **XNU-T2M 1.0** | Clean-room XNU-shaped kernel: Mach trap/scheduler, BSD syscalls, IOKit drivers, Platform Expert; boots a 1,096-byte T2X1 `/sbin/init` with 3 threads |
 | Emulator | **t2emu** | Full-system reference model with SPARC V9 register windows, privilege, traps, Micro-MMU, timer IRQs, WFI fast-forward, MMIO, statistics and analytical energy model |
 | RTL | **Kestrel T2M core** | Bare-metal 4-strand prototype: big-endian fetch, `PC`/`nPC` delay slots, flat 32-register window (`CWP = 0`), ALU/shifts/`MULX`, loads/stores, `Bicc`/`CALL`/`JMPL`, `RD`/`WR`/`RDPR`/`WRPR` subset, 9 SIMD ops + CRC32C, WFI and `hint`; simulated in Icarus Verilog |
-| Die | **Kestrel T2M core ASIC GDSII** | Real placed-and-routed Sky130 standard-cell core synthesized from the RTL with LibreLane 3.0.19 (OpenROAD), using the 2-strand E-core configuration at a 100 ns clock: 1543.61 × 1554.33 µm (2.399 mm²), 577,051 placed instances (105,716 standard-cell/tap/buffer/logic plus 471,335 fill/decap cells), **no SRAM macros** and no FPGA fabric; includes a JSON manifest and a die-shot-style PNG rendered from the actual GDSII geometry. Core-only pre-tapeout result, not foundry signoff |
+| Die | **Kestrel T2M core ASIC GDSII** | Real placed-and-routed Sky130 standard-cell core synthesized from the RTL with LibreLane 3.1.0rc1 (OpenROAD), using the full 4-strand P-core configuration at an 80 ns (12.5 MHz) signoff clock after a 50 ns (20 MHz) implementation target missed post-route SS setup: 2205.335 × 2216.055 µm (4.887 mm²), 562,889 placed instances (169,929 standard-cell/tap/buffer/logic/antenna-diode plus 392,960 fill/decap cells, including 7,689 antenna diodes), **no SRAM macros** and no FPGA fabric; includes a JSON manifest and a die-shot-style PNG rendered from the actual GDSII geometry. Open-source checks: Magic/KLayout DRC 0, XOR 0, Netgen LVS unique match, antenna 0/0, 3-corner post-route setup/hold met at 80 ns (max slew/cap DRVs documented). Core-only pre-tapeout result, not foundry signoff |
 | Tools | **t2asm** | Python two-pass SPARC V9-style assembler (raw, T2X1, `--hex`, `--hexbytes`) |
 
 ## Verified results
@@ -32,7 +32,7 @@ These are the results observed in this workspace. They are simulated or modeled 
 | RTL 4-strand test (`tests/rtl_test.s`) | **PASS at cycle 5262**; sums `13ba, 19a5a, 320fa, 4a79a`; `vadd.b8` = `0908070605040302` on all strands; done flags `1 1 1 1`; CRC32C passes | Icarus Verilog 12.0 |
 | 4-strand test on emulator | exit 0, 2,631 cycles, `vadd.b8` retired 4 times, CRC 3 times | t2emu |
 | Full test runner (`make test`) | **6 passed, 0 failed, 0 skipped** when Icarus Verilog is available; RTL case is skipped cleanly otherwise | t2emu + Icarus |
-| Die file check (`tests/asic_check.py`) | **PASS**; GDSII v3 library `kestrel_t2m_core`: 113 structures, 165,529,336 bytes, 33 layer/datatype pairs, top 577,051 SREFs and 1,366,425 boundaries, 21,094,694 flattened boundary instances, bounds 1543.61 × 1554.33 µm; 1600 × 1600 PNG source/pixel SHA-256 match with 431 sampled colour bins; manifest, inputs and 15 archived reports match. Signoff: Magic DRC 0, KLayout DRC 0/257 rules, XOR 0, Netgen LVS match (DEF/LEF extraction), antenna failed (1,158 nets / 2,844 pins), pre-PnR timing only | independent GDSII/manifest/PNG checker |
+| Die file check (`tests/asic_check.py`) | **PASS**; GDSII v3 library `kestrel_t2m_core`: 148 structures, 223,367,576 bytes, 34 layer/datatype pairs, top 562,889 SREFs, 26,716,052 flattened boundary instances, bounds 2205.335 × 2216.055 µm; 1600 × 1600 PNG source/pixel SHA-256 match with 295 sampled colour bins; manifest, inputs and 16 archived reports match. Signoff: Magic DRC 0, KLayout DRC 0/257 rules, XOR 0, Netgen LVS unique match (DEF/LEF extraction), antenna 0/0, clean 3-corner post-route timing at 80 ns (12.5 MHz) with max slew/cap DRVs reported; 50 ns target missed | independent GDSII/manifest/PNG checker |
 
 The XNU-T2M boot output reports CRC32C("123456789") = `0x00000000e3069283` and `vadd.b8` = `0x0908070605040302`; both match the expected values.
 
@@ -44,7 +44,7 @@ Requirements:
 
 - `g++` with C++17 and `make` (emulator)
 - Python 3 (assembler and test checks)
-- Git LFS (`git-lfs`) for `die/thingmabob.gds`; run `git lfs install` and `git lfs pull` after cloning
+- Git LFS (`git-lfs`) for `die/thingmabob.gds` and `flow/checkpoint/routed.odb`; run `git lfs install` and `git lfs pull` after cloning
 - Icarus Verilog (`iverilog`, `vvp`) optional for the RTL test
 
 ```bash
@@ -86,12 +86,13 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 - **SoC:** Thingmabob adds flat RAM, a 4 MiB-superpage Micro-MMU and six MMIO devices. The 2P + 2E cluster is specified; the RTL and boot demo exercise one 4-strand P-core. See [docs/thingmabob.md](docs/thingmabob.md).
 - **Kernel:** XNU-T2M boots from reset, builds a 32 KiB V9 trap table and a root page table, enables the Micro-MMU, probes Thingmabob through Platform Expert, loads the T2X1 initrd, creates three Mach threads (each with a 0x140-byte TCB), enters user mode with `RETRY`, takes syscalls on `ta 0` (TT 0x100) and timer preemption on TT 0x04A every 6000 cycles, and powers off after all threads exit. See [xnu-t2m/README.md](xnu-t2m/README.md).
 - **Emulator:** `t2emu` is the reference model for everything the RTL does not implement (register windows in use, privilege, traps, timer IRQs, CAS/SWAP/LDSTUB, Micro-MMU). It also emits statistics and the analytical energy model.
-- **Die:** [die/thingmabob.gds](die/thingmabob.gds) is a real Sky130A standard-cell GDSII layout of the `kestrel_t2m_core` RTL, produced by the LibreLane 3.0.19 Classic flow (OpenROAD place-and-route, Magic/Netgen/KLayout signoff tools) in [flow/](flow/README.md). The 165.5 MB file is stored with Git LFS, so run `git lfs install` and `git lfs pull` after cloning. It is the 2-strand E-core configuration at a 100 ns clock: 1543.61 × 1554.33 µm, 577,051 placed instances (105,716 standard-cell/tap/buffer/logic plus 471,335 fill/decap cells), and **no SRAM macros** (the RTL register files become standard-cell flip-flops). It is a core-only layout without a padframe, SRAM, FPGA fabric or SoC peripherals. [die/thingmabob_dieshot.png](die/thingmabob_dieshot.png) is a die-shot-style PNG rasterized directly from the flattened GDSII geometry by `tools/render_asic_dieshot.py`; its colors and optics are stylized, not a micrograph. [die/README.md](die/README.md) has the flow summary, signoff results and limits.
+- **Die:** [die/thingmabob.gds](die/thingmabob.gds) is a real Sky130A standard-cell GDSII layout of the `kestrel_t2m_core` RTL, produced by the LibreLane 3.1.0rc1 Classic flow (OpenROAD place-and-route, Magic/Netgen/KLayout signoff tools) in [flow/](flow/README.md). The 223.4 MB file is stored with Git LFS, so run `git lfs install` and `git lfs pull` after cloning. It uses the **full 4-strand P-core** configuration (`NUM_STRANDS=4`): 2205.335 × 2216.055 µm (4.887 mm²), 562,889 placed instances (169,929 standard-cell/tap/buffer/logic/antenna-diode plus 392,960 fill/decap cells, including 7,689 antenna diodes), with **no SRAM macros** (the RTL register files become standard-cell flip-flops). Physical implementation started at a 50 ns (20 MHz) target, but post-route SS setup at 50 ns failed by 21.36 ns (8,082 violations); the signed-off clock is **80 ns (12.5 MHz)** with 16 ns IO delays, where post-route setup/hold pass all three corners. It is a core-only layout without a padframe, SRAM, FPGA fabric or SoC peripherals. [die/thingmabob_dieshot.png](die/thingmabob_dieshot.png) is a die-shot-style PNG rasterized directly from the flattened GDSII geometry by `tools/render_asic_dieshot.py`; its colors and optics are stylized, not a micrograph. [die/README.md](die/README.md) has the flow summary, signoff results and limits, including remaining max slew/cap DRV and open-source-only caveats.
 
 ## Repository layout
 
 ```text
 .
+├── .github/workflows/asic.yml  CI: tests + die check; LibreLane 3.1.0rc1 signoff tail from routed checkpoint
 ├── Makefile                 build + test targets
 ├── README.md
 ├── bench/vector_bench.s     64-byte scalar vs packed vadd.b8 microbenchmark
@@ -106,9 +107,10 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 │   └── thingmabob.md        SoC, memory map, MMIO devices
 ├── emu/t2emu.cpp            full-system emulator (C++17, no dependencies)
 ├── flow/
-│   ├── README.md            LibreLane 3.0.19 Sky130A flow notes and limits
-│   ├── config.json          Classic flow configuration (2 strands, 100 ns, no SRAM macros)
+│   ├── README.md            LibreLane 3.1.0rc1 Sky130A flow notes and limits
+│   ├── config.json          Classic flow configuration (4 strands, 80 ns signoff clock, no SRAM macros)
 │   ├── constraints.sdc      timing constraints and reset false path
+│   ├── checkpoint/          routed ODB (Git LFS), signoff80.sdc, netlist headers, baseline metrics
 │   └── reports/             archived signoff reports and final metrics
 ├── rtl/
 │   ├── kestrel_t2m_core.v   bare-metal 4-strand RTL prototype (SPARC V9 subset)
@@ -143,7 +145,7 @@ make test IVERILOG=/path/to/iverilog VVP=/path/to/vvp IVERILOG_ARGS="-B /path/to
 - **Energy and cycle results are modeled.** `t2emu` uses a per-instruction cost table, 42 mW static power and a 1.4 GHz clock assumption. The constants are illustrative and not calibrated against any silicon. The vector benchmark is an emulator microbenchmark.
 - **Kernel gaps.** No Mach IPC, VM objects, VFS, networking, dynamic kext loading or SMP scheduler; one shared 4 MiB user page; the T2X1 CRC32C header field is checked by the host test, not yet by the kernel; no full V9 window spill/fill handlers.
 - **Test coverage gaps.** The emulator ISA test covers 115 checks including all 9 SIMD ops and both CRC32C ops, traps (illegal, privileged opcode, divide-by-zero, unaligned, `ta` traps), user mode, CAS/SWAP/LDSTUB, ASRs, windows `SAVE`/`RESTORE` and MMIO. It does not cover Micro-MMU page/permission faults, window spill/fill/clean_window trap entry, `SAVED`/`RESTORED`, kernel panic, or syscall error returns (`EBADF`/`EFAULT`/`ENOSYS`). The RTL test exercises four-strand sums, `vadd.b8`, CRC32C, done flags and WFI parking; RTL `CALL`/`JMPL`, signed/halfword loads and stores, `hint`, branch-annul/`BN` and 32-bit ICC edge cases and unsupported-opcode halts are implemented but not covered by that test.
-- **The ASIC die is a core-only pre-tapeout result, not silicon and not signoff.** `die/thingmabob.gds` was synthesized, placed and routed from `rtl/kestrel_t2m_core.v` with LibreLane 3.0.19 (OpenROAD) on Sky130A `sky130_fd_sc_hd`. It uses the **2-strand E-core** configuration at a **100 ns (10 MHz)** clock, not the full 4-strand P-core spec, because full 4-strand synthesis exceeded the workspace memory. It is a standard-cell core with **no SRAM macros, no padframe, no analog blocks, no SoC peripherals and no FPGA fabric**. The flow skipped the post-CTS resizer and antenna-repair steps after OpenROAD errors and turned off `ERROR_ON_*` gates so reports are archived even when checks flag problems. Timing, DRC, LVS, XOR and antenna results in [die/README.md](die/README.md) are open-source tool results, not foundry-qualified signoff; see that file for the exact numbers and skipped steps. `die/thingmabob_dieshot.png` is a stylized render of the real GDSII geometry, not a micrograph or a measurement of fabricated silicon.
+- **The ASIC die is a core-only pre-tapeout result, not silicon and not foundry signoff.** `die/thingmabob.gds` was synthesized, placed and routed from `rtl/kestrel_t2m_core.v` with LibreLane 3.1.0rc1 (OpenROAD) on Sky130A `sky130_fd_sc_hd`, using the **full 4-strand P-core** configuration (`NUM_STRANDS=4`). Physical implementation started at a **50 ns (20 MHz)** target, but post-route SS setup at 50 ns failed by 21.36 ns (8,082 violations), so the signed-off clock is **80 ns (12.5 MHz)** with 16 ns IO delays (post-route setup slack SS +2.814 / TT +33.900 / FF +45.603 ns, hold slack +0.898 / +0.329 / +0.114 ns, zero setup/hold violations). Magic DRC 0, KLayout DRC 0, KLayout-vs-Magic XOR 0, Netgen LVS unique match and antenna 0/0 pass, but post-route max slew/cap DRV violations remain, Magic.WriteLEF and `Odb.CheckDesignAntennaProperties` were skipped/disabled, no IR-drop/EM analysis ran, and LVS uses DEF/LEF-extracted SPICE. It is a standard-cell core with **no SRAM macros, no padframe, no analog blocks, no SoC peripherals and no FPGA fabric**. The die-shot PNG is a stylized render of the real GDSII geometry, not a micrograph. See [die/README.md](die/README.md) for exact numbers, provenance and limits.
 
 ## Documentation
 

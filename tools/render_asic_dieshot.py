@@ -8,7 +8,7 @@ nesting raises an error.  Path segments are drawn with square ends (path
 end-cap types are not modeled).  Only per-cell geometry is kept in compact
 typed arrays and placements are walked directly onto the raster canvas, so a
 filled Sky130 core with hundreds of thousands of standard cells fits in
-memory.  Colors and photographic shading are illustrative; this is not a
+memory.  Colors and restrained lighting are illustrative; this is not a
 micrograph or foundry process visualization.  Only the Python standard
 library is used; PNG/optics helpers are shared with render_dieshot.py.
 """
@@ -30,7 +30,7 @@ from render_dieshot import (  # noqa: E402
     GdsError, downsample, finish_image, parse_real8, write_png,
 )
 
-RENDERER_VERSION = "thmb-asic-dieshot-3"
+RENDERER_VERSION = "thmb-asic-dieshot-4"
 DEFAULT_SIZE = 1600
 DEFAULT_MARGIN = 32
 SUPERSAMPLE = 2

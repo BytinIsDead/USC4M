@@ -1,0 +1,137 @@
+name: ASIC GDS
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: RTL tests and committed die check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository (with Git LFS)
+        uses: actions/checkout@v5
+        with:
+          lfs: true
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+      - name: Run emulator and RTL tests
+        run: make test
+      - name: Verify committed GDSII die, manifest, PNG and reports
+        run: python3 tests/asic_check.py die
+
+  gds:
+    name: Build 4-strand Sky130 GDS signoff (LibreLane 3.1.0rc1)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Check out repository (without LFS objects)
+        uses: actions/checkout@v5
+        with:
+          lfs: false
+      - name: Fetch routed checkpoint from Git LFS
+        run: |
+          git lfs install
+          git lfs pull --include="flow/checkpoint/routed.odb"
+          ls -l flow/checkpoint/routed.odb
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+            /usr/local/lib/node_modules /opt/microsoft /usr/lib/jvm 2>/dev/null || true
+          sudo apt-get clean
+          df -h /
+      - name: Cache Sky130 PDK
+        uses: actions/cache@v4
+        with:
+          path: ~/pdk
+          key: sky130A-pdk-2fdf40d5736413bb321c31418462aefc17b919b8
+      - name: Pull LibreLane 3.1.0rc1 image
+        run: docker pull ghcr.io/librelane/librelane:3.1.0rc1
+      - name: Write checkpoint initial state
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          workspace = os.environ["GITHUB_WORKSPACE"]
+          with open(f"{workspace}/flow/checkpoint/baseline_metrics.json") as f:
+              metrics = json.load(f)
+          state = {
+              "json_h": f"{workspace}/flow/checkpoint/kestrel_t2m_core.h.json",
+              "odb": f"{workspace}/flow/checkpoint/routed.odb",
+              "sdc": f"{workspace}/flow/checkpoint/signoff80.sdc",
+              "vh": f"{workspace}/flow/checkpoint/kestrel_t2m_core.vh",
+              "metrics": metrics,
+          }
+          out = os.path.join(os.environ["RUNNER_TEMP"], "ci_state_in.json")
+          with open(out, "w") as f:
+              json.dump(state, f)
+          print(json.dumps(state, indent=2))
+          PY
+      - name: Run LibreLane signoff flow from the routed checkpoint
+        run: |
+          mkdir -p "$HOME/pdk"
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --shm-size=2g \
+            -e HOME="$HOME" \
+            -e PDK_ROOT="$HOME/pdk" \
+            -v "$HOME:$HOME" \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            -w "$GITHUB_WORKSPACE" \
+            ghcr.io/librelane/librelane:3.1.0rc1 \
+            python3 -m librelane --pdk-root "$HOME/pdk" --run-tag ci \
+              -F Odb.RemoveRoutingObstructions \
+              -S Odb.CheckDesignAntennaProperties \
+              -i "$RUNNER_TEMP/ci_state_in.json" \
+              flow/config.json \
+            2>&1 | tee "$RUNNER_TEMP/librelane-ci.log"
+      - name: Verify fresh GDS and post-route signoff metrics
+        run: python3 tests/asic_check.py flowrun flow/runs/ci die/thingmabob.die.json
+      - name: Render dieshot from fresh GDS
+        run: |
+          python3 tools/render_asic_dieshot.py \
+            --input flow/runs/ci/final/gds/kestrel_t2m_core.gds \
+            --output "$RUNNER_TEMP/ci_dieshot.png"
+      - name: Collect artifacts
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-artifacts"
+          cp "$RUNNER_TEMP/librelane-ci.log" "$RUNNER_TEMP/ci-artifacts/" 2>/dev/null || true
+          if [ -d flow/runs/ci ]; then
+            cp flow/runs/ci/final/gds/kestrel_t2m_core.gds "$RUNNER_TEMP/ci-artifacts/" 2>/dev/null || true
+            cp flow/runs/ci/final/metrics.json "$RUNNER_TEMP/ci-artifacts/final_metrics.json" 2>/dev/null || true
+            cp flow/runs/ci/flow.log "$RUNNER_TEMP/ci-artifacts/" 2>/dev/null || true
+            cp flow/runs/ci/error.log "$RUNNER_TEMP/ci-artifacts/" 2>/dev/null || true
+            find flow/runs/ci -maxdepth 6 -type f \( \
+              -name '*.rpt' -o -name 'metrics.json' -o -name 'drc.klayout.json' \
+              -o -name 'drc.klayout.lyrdb' -o -name 'drc.magic.lyrdb' \
+              -o -name 'klayout-xor.log' -o -name 'lvs.netgen.*' \
+            \) -exec cp --parents {} "$RUNNER_TEMP/ci-artifacts/" \; 2>/dev/null || true
+          fi
+          cp "$RUNNER_TEMP/ci_dieshot.png" "$RUNNER_TEMP/ci-artifacts/" 2>/dev/null || true
+          du -sh "$RUNNER_TEMP/ci-artifacts"
+      - name: Upload fresh GDS, dieshot and signoff reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-t2m-gds-ci
+          path: ${{ runner.temp }}/ci-artifacts
+          if-no-files-found: warn
+          compression-level: 1
+      - name: Upload full LibreLane flow log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: librelane-ci-log
+          path: ${{ runner.temp }}/librelane-ci.log
+          if-no-files-found: ignore

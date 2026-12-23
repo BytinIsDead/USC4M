@@ -1,10 +1,10 @@
 {
-    "design__lint_error__count": 0,
-    "design__lint_timing_construct__count": 0,
-    "design__lint_warning__count": 455,
-    "design__inferred_latch__count": 0,
-    "design__instance__count": 71273,
-    "design__instance__area": 596241.8432,
-    "design__instance_unmapped__count": 0,
-    "synthesis__check_error__count": 0
+  "design__inferred_latch__count": 0,
+  "design__instance__area": 577792.8992,
+  "design__instance__count": 77983,
+  "design__instance_unmapped__count": 0,
+  "design__lint_error__count": 0,
+  "design__lint_timing_construct__count": 0,
+  "design__lint_warning__count": 503,
+  "synthesis__check_error__count": 0
 }

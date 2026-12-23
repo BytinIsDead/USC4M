@@ -212,12 +212,20 @@ the UART log (`--stats-json`).
 
 The real ASIC layout is [`die/thingmabob.gds`](../die/thingmabob.gds): a
 placed-and-routed Sky130A standard-cell core built from
-`rtl/kestrel_t2m_core.v` with LibreLane 3.0.19 (OpenROAD Classic flow). It is
-the **2-strand E-core** configuration at a **100 ns (10 MHz)** clock, with
-die size 1543.61 × 1554.33 µm (2.399 mm²) and 577,051 placed instances
-(105,716 standard-cell/tap/buffer/logic plus 471,335 fill/decap cells). It contains **no SRAM macros** and no FPGA fabric; the RTL register
-files synthesize into standard-cell flip-flops. There is no padframe, MMIO,
-MMU or 64 MiB memory in this core-only layout.
+`rtl/kestrel_t2m_core.v` with LibreLane 3.1.0rc1 (OpenROAD Classic flow). It
+uses the **full 4-strand P-core** configuration (`NUM_STRANDS=4`), with die
+size 2205.335 × 2216.055 µm (4.887 mm²) and 562,889 placed instances (169,929
+standard-cell/tap/buffer/logic/antenna-diode cells, including 7,689 antenna
+diodes, plus 392,960 fill/decap cells). It contains **no SRAM macros** and no
+FPGA fabric; the RTL register files synthesize into standard-cell flip-flops.
+There is no padframe, MMIO, MMU or 64 MiB memory in this core-only layout.
+
+Physical implementation started at a 50 ns (20 MHz) target, but post-route SS
+setup at 50 ns failed by 21.36 ns (8,082 violations); the signed-off clock is
+**80 ns (12.5 MHz)** with 16 ns IO delays. Post-route setup/hold pass all three
+STA corners (SS +2.814 ns setup, +0.898 ns hold). Magic DRC 0, KLayout DRC 0,
+XOR 0, Netgen LVS unique match and antenna 0/0 pass; post-route max slew/cap
+DRV violations remain and are listed in [`die/README.md`](../die/README.md).
 
 A manifest with hashes, metrics and signoff results is in
 [`die/thingmabob.die.json`](../die/thingmabob.die.json), and
@@ -227,11 +235,10 @@ die-shot-style PNG rendered directly from the flattened GDSII geometry by
 configuration and notes are in [`flow/`](../flow/README.md);
 [`tests/asic_check.py`](../tests/asic_check.py) independently checks the GDSII,
 manifest, PNG and archived reports. See [`die/README.md`](../die/README.md) for
-signoff results and limits.
+full signoff results, provenance and limits.
 
 The layout is a pre-tapeout core result, not foundry-qualified signoff and not
-silicon. The 4-strand P-core configuration exceeded available memory during
-synthesis, and the 2P + 2E SoC cluster with cache, fabric and MMIO remains a
+silicon. The 2P + 2E SoC cluster with cache, fabric and MMIO remains a
 specification/emulator target rather than this die. The die-shot palette and
 lighting are stylized, not a micrograph. Render and check with `make dieshot`
 and `make die-check`.
@@ -240,7 +247,7 @@ and `make die-check`.
 
 - Only one Kestrel T2M core is instantiated in the RTL. The 2P + 2E cluster
   diagram and the 64 MiB RAM in `t2emu` show the target specification, not the
-  working RTL or the ASIC core layout. The ASIC die is the 2-strand E-core
+  working RTL or the ASIC core layout. The ASIC die is the 4-strand P-core
   configuration and contains no SRAM macros.
 - No cache hierarchy, coherent fabric or memory controller is modeled.
 - `DVFS_REQ` and `hint` are recorded/read back but do not alter clock

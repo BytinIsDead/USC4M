@@ -5,148 +5,153 @@
     "rtl": {
       "path": "rtl/kestrel_t2m_core.v",
       "sha256": "3e5e6b4dcf7e6e100c800414677c2a783087fdf6284c35fefa3e0425fa1e844d",
-      "note": "Synthesized with NUM_STRANDS=2"
+      "note": "Synthesized with NUM_STRANDS=4 (full 4-strand P-core RTL configuration)"
     },
     "flow_config": {
       "path": "flow/config.json",
-      "sha256": "d80019b8c9cbfdd26d26035339645985a902775524b88673333215a65c41306d"
+      "sha256": "80f19f905c97f39139d240b82f83e33a9b67afe29cca1142751d295b5341f26d"
     },
     "constraints_sdc": {
       "path": "flow/constraints.sdc",
-      "sha256": "b1976d4d6d32d0f7c4c5710e101ddfa5225ab66ab644a1e356fc164421995b95"
+      "sha256": "aaf25081e00568fe7cd29c9da86b7d54163be698fa70b7307a8771a6fa1d1957"
     }
   },
   "gds": {
     "file": "thingmabob.gds",
-    "sha256": "20a02dc10b980518bab0a1ea343d5f0651dd03efbe74f98cbe6bf05d9657c9ce",
-    "bytes": 165529336,
+    "sha256": "0ef68abe87325af49e3ff810e7c4f0a0006a57c8985fc6311588cf83f0ffc803",
+    "bytes": 223367576,
     "library": "kestrel_t2m_core",
     "version": 3,
     "units": {
       "user_unit_um": 0.001,
       "database_unit_m": 1e-09
     },
-    "structures": 113,
+    "structures": 148,
     "top_cell": "kestrel_t2m_core",
     "top_counts": {
-      "srefs": 577051,
-      "boundaries": 1366425,
+      "boundaries": 2016040,
       "paths": 0,
-      "texts": 376,
+      "boxes": 0,
+      "srefs": 562889,
       "arefs": 0,
+      "texts": 396,
       "nodes": 0
     },
     "bounds_um": [
       0.0,
       0.0,
-      1543.61,
-      1554.33
+      2205.335,
+      2216.055
     ],
     "bounds_dbu": [
       0.0,
       0.0,
-      1543610.0,
-      1554330.0
+      2205335.0,
+      2216055.0
     ],
     "layer_shape_counts": {
-      "64/16": 543792,
-      "64/20": 577051,
-      "65/20": 1028089,
-      "65/44": 66670,
+      "64/16": 502785,
+      "64/20": 562889,
+      "65/20": 897819,
+      "65/44": 137360,
       "66/15": 10,
-      "66/20": 1100436,
-      "66/44": 5368570,
-      "67/16": 523138,
-      "67/20": 1914371,
-      "67/44": 4031528,
-      "68/16": 1155100,
-      "68/20": 1454301,
-      "68/44": 337971,
-      "69/16": 327,
-      "69/20": 160942,
-      "69/44": 61303,
-      "70/16": 9,
-      "70/20": 31973,
-      "70/44": 40642,
-      "71/16": 20,
-      "71/20": 9137,
-      "71/44": 1905,
-      "72/16": 20,
-      "72/20": 837,
-      "78/44": 581921,
-      "81/4": 577051,
+      "66/20": 1042091,
+      "66/44": 6288304,
+      "67/16": 686760,
+      "67/20": 2213599,
+      "67/44": 8091906,
+      "68/16": 1141945,
+      "68/20": 1568131,
+      "68/44": 535760,
+      "69/16": 312,
+      "69/20": 252011,
+      "69/44": 109727,
+      "70/16": 24,
+      "70/20": 47976,
+      "70/44": 61649,
+      "71/16": 30,
+      "71/20": 7349,
+      "71/44": 2374,
+      "72/16": 30,
+      "72/20": 990,
+      "78/44": 563726,
+      "81/4": 562889,
       "81/14": 1,
-      "93/44": 610386,
-      "94/20": 610386,
-      "95/20": 493197,
-      "122/16": 543792,
+      "81/23": 7689,
+      "93/44": 631569,
+      "94/20": 631569,
+      "95/20": 414731,
+      "122/16": 502837,
       "235/4": 1,
-      "236/0": 487810
+      "236/0": 413378
     },
-    "flattened_boundary_instances": 21094694,
-    "tool": "LibreLane 3.0.19 Classic flow (Magic streamout)",
-    "flattened_boundary_and_path_elements": 22312687,
-    "flattened_render_layer_elements": 16185726
+    "flattened_boundary_instances": 26716052,
+    "flattened_boundary_and_path_elements": 27880221,
+    "flattened_render_layer_elements": 21819935,
+    "tool": "LibreLane 3.1.0rc1 Classic flow (OpenROAD 26.4.post5, Magic 8.3.706 streamout)"
   },
   "die": {
     "top_cell": "kestrel_t2m_core",
-    "width_um": 1543.61,
-    "height_um": 1554.33,
-    "die_area_um2": 2399280,
-    "die_area_mm2": 2.39928,
-    "core_area_um2": 2346440,
-    "core_area_mm2": 2.34644,
-    "stdcell_utilization": 0.292513,
-    "placed_instances_total": 577051,
-    "stdcell_instances_including_tap_buffer_logic": 105716,
-    "fill_decap_cell_instances": 471335,
-    "stdcell_area_um2": 686366,
-    "fill_area_um2": 1660080,
+    "width_um": 2205.335,
+    "height_um": 2216.055,
+    "die_area_um2": 4887140,
+    "die_area_mm2": 4.88714,
+    "core_area_um2": 4810390,
+    "core_area_mm2": 4.81039,
+    "stdcell_utilization": 0.186185,
+    "placed_instances_total": 562889,
+    "stdcell_instances_including_tap_buffer_logic": 169929,
+    "fill_decap_cell_instances": 392960,
+    "antenna_diode_cells": 7689,
+    "stdcell_area_um2": 895623,
+    "fill_area_um2": 3914770,
     "macros": 0,
     "sram_macros": 0,
     "padcells": 0,
     "pdk": "sky130A",
     "stdcell_library": "sky130_fd_sc_hd",
     "synth_parameters": [
-      "NUM_STRANDS=2"
+      "NUM_STRANDS=4"
     ],
-    "clock_period_ns": 100.0,
-    "clock_frequency_mhz": 10.0,
-    "config_note": "2-strand E-core RTL configuration; core-only layout with no SRAM macros, padframe or FPGA fabric",
-    "routed_wirelength_um": 7569162,
-    "routed_vias": 601903,
-    "flow_completed_stages": "reached stage 80/80 with the skipped/disabled steps listed in signoff.skipped_or_disabled"
+    "clock_period_ns": 80.0,
+    "clock_frequency_mhz": 12.5,
+    "implementation_target_clock_period_ns": 50.0,
+    "implementation_target_clock_frequency_mhz": 20.0,
+    "config_note": "Full 4-strand P-core RTL configuration; core-only layout with no SRAM macros, padframe or FPGA fabric. Physical implementation was routed at a 50 ns (20 MHz) target; post-route SS STA at 50 ns failed by 21.36 ns, so signoff uses 80 ns (12.5 MHz) with 16 ns IO delays, where setup and hold pass all three corners.",
+    "routed_wirelength_um": 12520358,
+    "routed_vias": 865111,
+    "flow_completed_stages": "LibreLane 3.1.0rc1 Classic flow signoff tail completed to stage 80/80 from the routed checkpoint; Magic.WriteLEF and Odb.CheckDesignAntennaProperties skipped (see signoff.skipped_or_disabled)"
   },
   "dieshot": {
     "file": "thingmabob_dieshot.png",
-    "sha256": "d1bb453a5de6af457c5a05f1c133cecfe49610585beae4380538fd34953d31d8",
-    "bytes": 6211979,
+    "sha256": "a25493ac5bd50506e911479761881b62a63b21add25d4e3d0ab337d920598c98",
+    "bytes": 4832640,
     "width": 1600,
     "height": 1600,
-    "pixels_sha256": "37daad4f9201e5045141389fb60ed5a20fa3668f7f105538fca400b0e0c8e78f",
+    "pixels_sha256": "c0e524fc9514f214ce4699e205d7e49fd1de8089b883bfe1a69e6e8f75ac1bf0",
     "renderer": "tools/render_asic_dieshot.py",
     "note": "Stylized optical render rasterized directly from the GDSII hierarchy; not a micrograph or fabricated-silicon measurement"
   },
   "reports": [
     {
       "path": "flow/reports/antenna_summary.rpt",
-      "sha256": "de6537a97f55048d3937092a7c93a3bd8524145b9ed55b6545d1fd4bf6622d1c",
-      "bytes": 269983
+      "sha256": "bd4c6489f063ba0e337ce9356da7a70bf063e08c5713b64eac28b6f9cd496d6a",
+      "bytes": 518
     },
     {
       "path": "flow/reports/detailed_routing_metrics.json",
-      "sha256": "8b9732f7dc6c8569aadbae5a6531f7d971ce67106f29f0948607d7d6d966bebd",
-      "bytes": 3638
+      "sha256": "4fbda0b49abbd3a62cd4295ac8012104d77a332fb43681473e296858b23abced",
+      "bytes": 193
     },
     {
       "path": "flow/reports/disconnected_pins_metrics.json",
-      "sha256": "079d6efb4779a91a278b5f9bbdeb14f29376a199ae80317ddeb85e7ebc3a1689",
-      "bytes": 217
+      "sha256": "a75cc8c1fafd38fe0a553e2000f91b3b5980fb7d3a2b016712b206fb1f208f72",
+      "bytes": 369
     },
     {
       "path": "flow/reports/final_metrics.json",
-      "sha256": "ec602965f9b2de4aeefaf1c2a9a42db17520eb41941617dd2b6d7c764ae866ee",
-      "bytes": 8843
+      "sha256": "3db21604499cd946a8452e113a0eaab877cddf4568ade3e734259180405212e8",
+      "bytes": 8316
     },
     {
       "path": "flow/reports/klayout_drc.json",
@@ -155,73 +160,103 @@
     },
     {
       "path": "flow/reports/klayout_drc.lyrdb",
-      "sha256": "5e03ba43b0bd633e835f4d3a70c8be26ff700b3f3097d7b071f7b0985a149f32",
-      "bytes": 40361
+      "sha256": "b47a7753ee02a72d34f96bd029a4a275ad9a61441708aac2fdf2cbe7b4ff9552",
+      "bytes": 40405
     },
     {
       "path": "flow/reports/klayout_xor.log",
-      "sha256": "8f96ab0af01dc78d5ca54c8e68e6cbbaa18fa08de87d2851241e72ca2aed117e",
-      "bytes": 21117
+      "sha256": "277509e99fe3bbafa06a3915a262f02aeaf1c3795e8d31f99367cbc30e8d4f48",
+      "bytes": 1194
     },
     {
       "path": "flow/reports/lvs.netgen.json",
-      "sha256": "bbb1329cb174882d23d265838b4d97b534caf88ae2f7240771182a55e59e2c3c",
-      "bytes": 58734
+      "sha256": "72fb47c47ee79a252eeba22ba4e04c5e92595ebb002c85a7c98b18e9df0649d7",
+      "bytes": 71171
     },
     {
       "path": "flow/reports/lvs.netgen.rpt",
-      "sha256": "4558b281e30f91300d1f5f17de7faf02376f7d4eaed505c62546b9e26c237a05",
-      "bytes": 213588
+      "sha256": "36a22e9ab65ddbb76f935bf35cf2413fa87b187e728e882892c0a01a6e55b537",
+      "bytes": 219980
     },
     {
       "path": "flow/reports/magic_drc.log",
-      "sha256": "0919f1e404fefb9406fda1de1fbe755d9f12946aa023b70ee20381a8e4c2767a",
-      "bytes": 7070
+      "sha256": "5b9c976dea860ed137788b114286d7997cf24cdabb2d7a663ff05cef140917dc",
+      "bytes": 8717
     },
     {
       "path": "flow/reports/magic_drc.lyrdb",
-      "sha256": "bc83365778ff88a840c40bea8d0d280ec2048db6d59854529eae13a2b51fd2e4",
-      "bytes": 161
+      "sha256": "684aed0523c5c3215b5a193d7c71f7fc04a1aef3a60ab645d06726d1708aa000",
+      "bytes": 246
     },
     {
       "path": "flow/reports/manufacturability.rpt",
-      "sha256": "3aa2f140be897accf2a013581cd64786d2185a605ea0d60b5d164f2db190d91a",
-      "bytes": 155
+      "sha256": "038bd8e28c459644f9838180d7a82ccd04cac768605e2348af10b43fa259cf29",
+      "bytes": 58
     },
     {
       "path": "flow/reports/synthesis_metrics.json",
-      "sha256": "164e16e89ec54384b32348ae9e7f209c51dfaa0926ea462ae11f3e20477cade9",
-      "bytes": 329
+      "sha256": "ea486d46d5923acc8d7a92148bc4c9b9bc138682a826c88801bc22cfdaebf339",
+      "bytes": 314
+    },
+    {
+      "path": "flow/reports/timing_postroute_metrics.json",
+      "sha256": "d6a70ba21bc8c28e5907bd5860162ee030c51606cb47fdc26ade2a54f149cc31",
+      "bytes": 7287
     },
     {
       "path": "flow/reports/timing_prepnr_metrics.json",
-      "sha256": "5b7a0ab22624ee6be26ce255c7c323e602413a14868b9d80534b8ce6ee142ce7",
-      "bytes": 4465
+      "sha256": "9b44bcbd3ea41efff3e0bff15f6cb11af4a8f22dac5d0f538fd271441e8fe42a",
+      "bytes": 4800
     },
     {
       "path": "flow/reports/wirelength_metrics.json",
-      "sha256": "4f2e7101965fdbf4e93ad3f989e829bf81763c37fdfba9fa8fa67a7c2a4b9289",
-      "bytes": 166
+      "sha256": "6019d3739b74520986f56e6a810f8ddb930bc8f14ed92199cf7868ebef2366b5",
+      "bytes": 164
     }
   ],
   "signoff": {
     "timing": {
-      "status": "PRE-PNR ONLY; POST-ROUTE TIMING NOT RUN",
+      "status": "POST-ROUTE 3-CORNER STA PASS AT 80 ns (12.5 MHz); 50 ns (20 MHz) IMPLEMENTATION TARGET FAILS SETUP AT SS",
+      "postroute_corners": [
+        "nom_tt_025C_1v80",
+        "max_ss_100C_1v60",
+        "min_ff_n40C_1v95"
+      ],
       "prepnr_setup_worst_slack_ns": {
-        "nom_ss_100C_1v60": 65.40215665269525,
-        "nom_tt_025C_1v80": 72.24388047827077,
-        "nom_ff_n40C_1v95": 74.95610744250239
+        "nom_tt_025C_1v80": 52.029319214552714,
+        "max_ss_100C_1v60": 40.91864385365528,
+        "min_ff_n40C_1v95": 56.21254021366687
       },
       "prepnr_hold_worst_slack_ns": {
-        "nom_ss_100C_1v60": 0.6822573810126766,
-        "nom_tt_025C_1v80": 0.21685330533942904,
-        "nom_ff_n40C_1v95": 0.05323761027151726
+        "nom_tt_025C_1v80": 0.1958517570223551,
+        "max_ss_100C_1v60": 0.6240358406647838,
+        "min_ff_n40C_1v95": 0.04187550424943426
+      },
+      "postroute_setup_worst_slack_ns": {
+        "nom_tt_025C_1v80": 33.89951881822529,
+        "max_ss_100C_1v60": 2.814083268283514,
+        "min_ff_n40C_1v95": 45.603493827548384
+      },
+      "postroute_hold_worst_slack_ns": {
+        "nom_tt_025C_1v80": 0.3292333165948704,
+        "max_ss_100C_1v60": 0.8976415420598568,
+        "min_ff_n40C_1v95": 0.11381140796378542
       },
       "prepnr_setup_violations": 0,
       "prepnr_hold_violations": 0,
-      "prepnr_max_slew_violations": 11771,
-      "prepnr_max_cap_violations": 323,
-      "postroute": "Not run: OpenROAD.STAPostPNR hung in clock-skew reporting; finishing runs skipped it and set RUN_MCSTA=false. Final metrics timing fields are carried from the pre-PnR STA, not post-route STA."
+      "postroute_setup_violations": 0,
+      "postroute_hold_violations": 0,
+      "prepnr_max_slew_violations": 18305,
+      "prepnr_max_cap_violations": 202,
+      "postroute_max_slew_violations": 31272,
+      "postroute_max_cap_violations": 4652,
+      "implementation_target": {
+        "clock_period_ns": 50.0,
+        "clock_frequency_mhz": 20.0,
+        "postroute_ss_setup_slack_ns": -21.3628765,
+        "postroute_ss_setup_violations": 8082,
+        "note": "Measured on the routed design before the final antenna-diode repair rounds; the final routed design has slightly later arrival and a clean 80 ns signoff."
+      }
     },
     "drc": {
       "status": "open-source tool checks clean; not foundry-qualified",
@@ -235,10 +270,10 @@
       "critical_disconnected_pins": 0
     },
     "lvs": {
-      "status": "PASS (Netgen; DEF/LEF-extracted layout vs synthesized netlist)",
+      "status": "PASS (Netgen; DEF/LEF-extracted layout vs synthesized netlist, including antenna diodes)",
       "result": "Circuits match uniquely",
-      "devices": 72385,
-      "nets": 72486,
+      "devices": 95683,
+      "nets": 93665,
       "device_differences": 0,
       "net_differences": 0,
       "unmatched_devices": 0,
@@ -248,30 +283,34 @@
       "extraction": "Magic SPICE extraction from routed DEF/LEF (MAGIC_EXT_USE_GDS=false), not direct GDS extraction; GDS integrity is checked separately by Magic/KLayout DRC and KLayout-vs-Magic XOR (0 differences)."
     },
     "antenna": {
-      "status": "FAILED (open-source antenna check)",
-      "violating_nets": 1158,
-      "violating_pins": 2844,
-      "antenna_diode_count": 0,
-      "repair": "DRT jumper-only antenna repair ran; diode-insertion repair disabled (RUN_ANTENNA_REPAIR=false)"
+      "status": "PASS (open-source antenna check)",
+      "violating_nets": 0,
+      "violating_pins": 0,
+      "antenna_diode_cells": 7689,
+      "repair": "GRT pre-DRT diode repair plus five OpenROAD diode-only repair_antennas rounds (sky130_fd_sc_hd__diode_2, ratio_margin 10) with detailed_route reruns; final CheckAntennas on the clean routed ODB: 0 net / 0 pin violations. Antenna diode global power connections were verified connected before signoff."
     },
     "skipped_or_disabled": [
-      "OpenROAD.STAPostPNR (hung) / RUN_MCSTA=false: no post-route timing signoff",
-      "RUN_POST_CTS_RESIZER_TIMING=false (OpenROAD repair_timing crash)",
-      "RUN_ANTENNA_REPAIR=false (OpenROAD repair_antennas heap-underflow error)",
-      "RUN_IRDROP_REPORT=false: no IR-drop analysis",
-      "ERROR_ON_* gates disabled so reports are archived even when checks flag violations"
+      "Physical implementation ran at a 50 ns (20 MHz) target; post-route SS setup at 50 ns failed (-21.36 ns, 8082 violations), so signoff STA uses the committed 80 ns (12.5 MHz) clock with 16 ns IO delays.",
+      "RUN_MAGIC_WRITE_LEF=false: Magic.WriteLEF produced an empty LEF in an earlier resumed run; Odb.CheckDesignAntennaProperties was skipped because it requires that LEF view.",
+      "Post-route max slew/cap DRV violations remain: SS 31,272 slew / 4,652 cap, TT 2,231 / 1,072, FF 1 / 499; these are reported, not zero.",
+      "RUN_IRDROP_REPORT=false: no IR-drop analysis.",
+      "LVS uses Magic SPICE extracted from the routed DEF/LEF (MAGIC_EXT_USE_GDS=false), not direct GDS extraction.",
+      "Flow signoff tail was resumed from the routed checkpoint in flow/checkpoint/; the full RTL-to-GDS flow including DRT and antenna repair ran in earlier resumed local stages."
     ]
   },
   "limits": [
     "Real Sky130A standard-cell core GDSII, but a pre-tapeout open-source flow result; not foundry-qualified signoff, not taped out and not fabricated silicon.",
     "No SRAM macros or memory-compiler blocks: the RTL register files synthesize into standard-cell flip-flops. No FPGA fabric or bitstream in the GDS.",
     "Core-only layout: no padframe, IO ring, analog blocks, MMU, caches, 64 MiB RAM or SoC peripherals.",
-    "Uses the 2-strand E-core RTL configuration (NUM_STRANDS=2) at a 100 ns (10 MHz) clock, not the full 4-strand P-core or 2P+2E SoC cluster.",
-    "Post-route timing was not run: OpenROAD.STAPostPNR hung and RUN_MCSTA=false. Timing numbers here are pre-PnR (post-synthesis, pre-PnR STA) only; pre-PnR max-slew and max-cap violations remain (11771 and 323 across corners as reported).",
-    "Antenna check failed: 1158 violating nets / 2844 violating pins, 0 antenna diodes. Antenna repair was not completed.",
-    "OpenROAD post-CTS resizer and antenna-repair steps were disabled after tool errors; ERROR_ON_* gates were disabled to archive reports.",
-    "No IR-drop, EM, thermal, density, DFM, package, ESD or reliability signoff was performed.",
+    "Uses the full 4-strand P-core RTL configuration (NUM_STRANDS=4). The 2P + 2E SoC cluster is not implemented in this die.",
+    "20 MHz (50 ns) was the implementation target, but post-route SS setup STA at 50 ns failed by 21.36 ns (8082 violations). The signed-off clock is 80 ns (12.5 MHz) with 16 ns IO delays: post-route setup slack SS +2.814 ns, TT +33.900 ns, FF +45.603 ns, and hold slack SS +0.898 ns, TT +0.329 ns, FF +0.114 ns, all with 0 violations in all three corners.",
+    "Post-route max slew and max capacitance design-rule violations remain (SS 31,272 slew / 4,652 cap; TT 2,231 / 1,072; FF 1 / 499). Setup/hold closure does not imply DRV closure.",
+    "Timing uses three open PDK STA corners (TT 25C 1.8V, SS 100C 1.6V, FF -40C 1.95V), 5% derate, 0.25 ns clock uncertainty, reset false path and ideal reset network; no IR-drop, EM, thermal, density, DFM, package, ESD or reliability signoff was performed.",
+    "Post-route STA input/output delays are 16 ns (20% of the 80 ns signoff period).",
+    "Magic.WriteLEF was disabled and Odb.CheckDesignAntennaProperties skipped; IR-drop reporting is disabled.",
     "The die-shot PNG is a stylized deterministic optical rasterization of the real GDSII geometry, not a micrograph.",
-    "LVS compares the synthesized netlist with Magic SPICE extracted from the routed DEF/LEF (MAGIC_EXT_USE_GDS=false), not from a direct GDS extraction. GDS integrity is independently checked by Magic DRC, KLayout DRC and KLayout-vs-Magic XOR (0 differences)."
+    "LVS compares the synthesized netlist with Magic SPICE extracted from the routed DEF/LEF (MAGIC_EXT_USE_GDS=false), not from a direct GDS extraction. GDS integrity is independently checked by Magic DRC, KLayout DRC and KLayout-vs-Magic XOR (0 differences).",
+    "Physical implementation was routed at a 50 ns target; the committed config and archived pre-PnR/post-route timing reports use the 80 ns signoff clock. A fresh LibreLane run from flow/config.json starts at 80 ns and may produce a slightly different layout.",
+    "GitHub Actions CI runs the LibreLane signoff tail from the archived routed checkpoint (flow/checkpoint/routed.odb) to keep CI deterministic and within the job timeout; the full RTL-to-GDS flow includes synthesis, floorplan, placement, CTS, global/detailed routing and antenna repair run separately."
   ]
 }

@@ -1,7 +1,7 @@
 {
-	"route__wirelength__max": 5182.94,
-	"flow__warnings__count": 1,
-	"flow__errors__count": 0,
-	"flow__warnings__count:ORD-0039": 1,
-	"flow__warnings__type_count": 1
+  "route__vias": 865111,
+  "route__vias__multicut": 0,
+  "route__vias__singlecut": 865111,
+  "route__wirelength": 12520358,
+  "route__wirelength__max": 4445.13
 }

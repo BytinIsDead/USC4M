@@ -344,13 +344,15 @@ artifacts in `die/` (`thingmabob.gds`, `thingmabob.die.json` and
 independent GDSII/manifest/PNG parser in `tests/asic_check.py`; it does not
 regenerate them. `make dieshot` rasterizes the PNG directly from the existing
 GDSII geometry with `tools/render_asic_dieshot.py`. Observed `make die-check`:
-**PASS** — GDSII v3 `kestrel_t2m_core`, 113 structures, 165,529,336 bytes, 33
-layer/datatype pairs, 577,051 top-level SREFs, 1,366,425 top boundaries,
-21,094,694 flattened boundary instances, bounds 1543.61 × 1554.33 µm; decoded
-1600 × 1600 PNG metadata and pixel hash match with 431 sampled colour bins;
-manifest, input hashes and 15 archived reports match. Open-source signoff
-results (Magic/KLayout DRC, XOR, Netgen LVS, antenna failure and pre-PnR
-only timing) are recorded in [die/README.md](../die/README.md).
+**PASS** — GDSII v3 `kestrel_t2m_core`, 148 structures, 223,367,576 bytes, 34
+layer/datatype pairs, 562,889 top-level SREFs, 26,716,052 flattened boundary
+instances, bounds 2205.335 × 2216.055 µm; decoded 1600 × 1600 PNG metadata
+and pixel hash match with 295 sampled colour bins; manifest, input hashes and
+16 archived reports match. Open-source signoff results (Magic/KLayout DRC 0,
+XOR 0, Netgen LVS unique match, antenna 0/0, clean 3-corner post-route timing
+at 80 ns with remaining max slew/cap DRVs, and the missed 50 ns target) are
+recorded in [die/README.md](../die/README.md); `.github/workflows/asic.yml`
+re-runs the LibreLane signoff tail from the archived routed checkpoint.
 
 **Coverage gaps:** the ISA conformance test covers illegal, privileged,
 divide-by-zero, unaligned and software traps plus a user-mode trap/`RETRY`
@@ -377,11 +379,14 @@ not compare against a third-party SPARC V9 simulator.
   one-level Micro-MMU.
 - Floating-point and wider crypto beyond CRC32C.
 - Silicon measurement or foundry signoff. The layout in `die/` is a real
-  Sky130A standard-cell core built from the RTL with LibreLane/OpenROAD, but it
-  is the 2-strand E-core configuration at a 100 ns clock, has no SRAM macros,
-  no padframe and no SoC peripherals, and comes from an open-source flow that
-  is not foundry-qualified. See `die/README.md` for exactly which timing, DRC,
-  LVS, XOR and antenna checks passed or failed.
+  Sky130A standard-cell core built from the RTL with LibreLane 3.1.0rc1,
+  using the 4-strand P-core configuration. It has no SRAM macros, no padframe
+  and no SoC peripherals. Physical implementation started at a 50 ns
+  (20 MHz) target, which failed post-route SS setup by 21.36 ns; the signed-off
+  clock is 80 ns (12.5 MHz). Magic/KLayout DRC, XOR, Netgen LVS and antenna pass
+  (LVS extracts SPICE from routed DEF/LEF), but post-route max slew/cap DRV
+  violations remain and the flow is not foundry-qualified. See
+  `die/README.md` for exact numbers and skipped steps.
 - A physical implementation of the full 2P + 2E SoC. The die is core-only; the
   64 MiB RAM exists only in `t2emu`. The die-shot PNG in `die/` is a stylized
   render of the real GDSII geometry, not a silicon micrograph or fabrication

@@ -1,147 +1,158 @@
-# Thingmabob Kestrel T2M core ASIC die
+# Thingmabob Kestrel T2M core: real Sky130A ASIC die
 
-This folder contains the real GDSII layout of the **2-strand E-core
-`kestrel_t2m_core`** RTL, built with **LibreLane 3.0.19** (Classic flow,
-OpenROAD place-and-route) on **Sky130A** with the `sky130_fd_sc_hd`
-high-density standard-cell library. It is a **standard-cell ASIC core**, not an
-FPGA design, and it contains **no SRAM macros** or memory-compiler blocks: the
-RTL register files synthesized into standard-cell flip-flops.
-
-It is a **pre-tapeout open-source flow result**, not foundry-qualified signoff,
-not taped out and not fabricated silicon.
+This folder holds a real, placed-and-routed SkyWater SKY130A standard-cell
+layout (`sky130_fd_sc_hd`) synthesized from `rtl/kestrel_t2m_core.v` with
+**LibreLane 3.1.0rc1** (Classic flow, OpenROAD 26.4.post5). It uses the
+**full 4-strand P-core** RTL configuration (`NUM_STRANDS=4`), contains **no
+SRAM macros** and no FPGA fabric. It is a core-only, pre-tapeout open-source
+flow result, not foundry-qualified signoff, not taped out and not fabricated
+silicon.
 
 ## Files
 
 | File | Description |
 | --- | --- |
-| `thingmabob.gds` | Primary GDSII layout: Magic streamout of the routed core, 165,529,336 bytes, 113 structures, top cell `kestrel_t2m_core`, 577,051 SREFs, 1,366,425 top-level boundaries, 376 top-level texts. |
-| `thingmabob_dieshot.png` | 1600 × 1600 RGB die-shot-style PNG rasterized directly from the GDSII hierarchy by `tools/render_asic_dieshot.py` (16 rendered Sky130 layer/datatype pairs). Colours and optics are stylized, not a micrograph. |
-| `thingmabob.die.json` | Manifest with SHA-256 hashes, geometry counts, die metrics, signoff summary and limits. |
+| `thingmabob.gds` | Real GDSII v3 stream-out, library/top cell `kestrel_t2m_core`, **223,367,576 bytes**, SHA-256 `0ef68abe87325af49e3ff810e7c4f0a0006a57c8985fc6311588cf83f0ffc803`; stored in Git LFS |
+| `thingmabob.die.json` | Machine-readable manifest (schema `thingmabob-asic-die-1`): input/GDS/PNG hashes, parsed geometry, hierarchy, layer counts, metrics, hashed report list and signoff summary |
+| `thingmabob_dieshot.png` | 1600 × 1600 RGB die-shot-style render rasterized directly from the flattened GDSII geometry, 4,832,640 bytes, SHA-256 `a25493ac5bd50506e911479761881b62a63b21add25d4e3d0ab337d920598c98`; stylized palette/lighting, **not a micrograph** |
 
-`thingmabob.gds` is stored with Git LFS because it is 165,529,336 bytes. After
-cloning, run `git lfs install` and `git lfs pull` to fetch the real GDS file;
-without Git LFS, the working tree contains only a 134-byte pointer file and
-`make die-check` or `make dieshot` cannot read the layout.
+## Geometry and composition
 
-Primary GDS SHA-256:
-`20a02dc10b980518bab0a1ea343d5f0651dd03efbe74f98cbe6bf05d9657c9ce`.
-The same GDS is in the flow output
-`flow/runs/pnr2l/final/gds/kestrel_t2m_core.gds` (byte-identical).
+- **Bounds:** 2205.335 × 2216.055 µm (die area 4,887,140 µm² = 4.887 mm²;
+  core area 4,810,390 µm² = 4.810 mm², 806 rows, 3,844,620 sites).
+- **Placed instances:** 562,889 total = 169,929 standard-cell / tap / buffer /
+  logic / antenna-diode cells (including **7,689 `sky130_fd_sc_hd__diode_2`
+  antenna diodes**) plus 392,960 fill/decap cells. No macros, no SRAM
+  (`design__instance__count__macros = 0`).
+- **Standard-cell utilization:** 18.62% (standard-cell area 895,623 µm²; fill
+  area 3,914,770 µm²). Low utilization is intentional to close routing and
+  antenna repair at this cell count; it is not an area-optimized floorplan.
+- **GDSII:** version 3, **148 structures** (top cell + 147 leaf structures, all
+  `sky130_fd_sc_hd__*` standard cells), **34 layer/datatype pairs**, top cell
+  `562,889` SREFs, `2,016,040` boundaries and `396` texts; flattened hierarchy
+  has `26,716,052` boundary instances and `27,880,221` boundary+path elements.
+- **Routing:** 5-layer Sky130 metal stack routed by OpenROAD detailed route
+  (seed 42, 64 iterations) with **12,520,358 µm** total wire length and
+  **865,111 vias** (all single-cut), `route__drc_errors = 0`, and `0 / 0`
+  remaining antenna net/pin violations after five diode-only repair rounds.
+- **RTL register files** synthesize into standard-cell flip-flops; there are no
+  SRAM macros, padframe, IO ring, analog blocks, MMU, 64 MiB RAM or SoC
+  peripherals in this core-only layout.
 
-The flow configuration and notes are in [`flow/`](../flow/README.md); small
-archived reports and metrics are in [`flow/reports/`](../flow/reports/).
+## Timing (3-corner OpenSTA)
 
-## Layout summary
+Physical implementation started at a **50 ns (20 MHz)** target. Post-route SS
+setup at 50 ns failed by **-21.36 ns** (8,082 violating endpoints) because of a
+long combinational path with slow input slews at the SS corner. The **signed-off
+clock is 80 ns (12.5 MHz)** with 16 ns input/output delays (20% of period).
+Setup/hold pass with zero violations at all three corners at 80 ns:
 
-| Metric | Value |
-| --- | --- |
-| Top cell | `kestrel_t2m_core` (library `kestrel_t2m_core`, GDSII v3) |
-| Die size | 1543.61 × 1554.33 µm = 2.39928 mm² |
-| Core area | 2.34644 mm² |
-| PDK / standard cells | Sky130A / `sky130_fd_sc_hd` |
-| RTL configuration | `NUM_STRANDS=2` (2-strand E-core), 100 ns (10 MHz) clock |
-| Placed instances | 577,051 total: 105,716 standard-cell/tap/buffer/logic instances plus 471,335 fill/decap cells |
-| Standard-cell utilization | 29.25% of core (stdcells 686,366 µm²; fill 1,660,080 µm²) |
-| Macros / SRAM macros / padcells | 0 / 0 / 0 |
-| Routed wirelength / vias | 7,569,162 µm / 601,903 vias (single-cut) |
-| Flattened geometry | 21,094,694 boundary instances, 33 layer/datatype pairs; 22,312,687 flattened boundary/path elements across all pairs; 16,185,726 elements on the 16 rendered layer/datatype pairs |
-| GDS structures / top SREFs | 113 / 577,051 |
+| Corner | Pre-PnR setup WS (ns) | Pre-PnR hold WS (ns) | Post-route setup WS (ns) | Post-route hold WS (ns) |
+| --- | ---: | ---: | ---: | ---: |
+| `nom_tt_025C_1v80` (TT 25 °C, 1.80 V) | +52.029 | +0.196 | +33.900 | +0.329 |
+| `max_ss_100C_1v60` (SS 100 °C, 1.60 V) | +40.919 | +0.624 | +2.814 | +0.898 |
+| `min_ff_n40C_1v95` (FF -40 °C, 1.95 V) | +56.213 | +0.042 | +45.603 | +0.114 |
 
-The core is filled with `sky130_fd_sc_hd` standard cells and fill/decap cells
-only. There are no SRAM banks, macro blocks, analog blocks, padframe, IO ring,
-MMU, caches, 64 MiB RAM or SoC peripherals in this layout. No FPGA fabric or
-bitstream is involved.
+Timing setup: `RUN_MCSTA=true`, `STA_THREADS=4`, 5% derate, 0.25 ns clock
+uncertainty, ideal reset network with false path, `RUN_POST_CTS_RESIZER_TIMING=true`.
+**DRV limit:** post-route max slew/cap violations remain: SS 31,272 slew /
+4,652 cap, TT 2,231 / 1,072, FF 1 / 499. Setup/hold closure does not imply DRV
+closure.
 
-## Flow provenance
+## Signoff results (open-source tools)
 
-The design was run with the committed `flow/config.json` and
-`flow/constraints.sdc`, split across resumed runs because of VM time and memory
-limits:
-
-1. `flow/runs/synth2` — Yosys synthesis and lint checks.
-2. `flow/runs/timing2` — pre-PnR STA (`OpenROAD.STAPrePNR`) after synthesis.
-3. `flow/runs/pnr2e` — floorplan through global routing.
-4. `flow/runs/pnr2i` — detailed routing through RCX, antenna checks, fill
-   insertion and disconnected-pin/wirelength reports.
-5. `flow/runs/pnr2j` — Magic/KLayout streamout, Magic LEF, antenna properties,
-   KLayout XOR vs Magic, and Magic DRC.
-6. `flow/runs/pnr2k` — KLayout DRC and DRC checkers.
-7. `flow/runs/pnr2l` — Magic SPICE extraction, illegal-overlap check, Netgen
-   LVS, LVS/timing checker steps and manufacturability report; the flow
-   reached stage 80/80 with the listed steps skipped or disabled.
-
-## Results
-
-| Check | Result | Source |
+| Check | Result | Details |
 | --- | --- | --- |
-| Detailed routing DRC | **0** route DRC errors (`route__drc_errors=0`; DRT converged 39,768 → 0 over 8 iterations) | `flow/reports/detailed_routing_metrics.json` |
-| Magic DRC | **0** violations (empty lyrdb) | `flow/reports/magic_drc.lyrdb`, `magic_drc.log` |
-| KLayout DRC | **0** violations across 257 rules | `flow/reports/klayout_drc.json`, `klayout_drc.lyrdb` |
-| KLayout vs Magic XOR | **0** differences | `flow/reports/klayout_xor.log` |
-| Magic illegal overlap | **0** (empty feedback) | `flow/reports/final_metrics.json` |
-| Disconnected pins | **0** disconnected, **0** critical | `flow/reports/disconnected_pins_metrics.json` |
-| Netgen LVS | **PASS** — circuits match uniquely; 72,385 devices and 72,486 nets on both sides; 0 unmatched devices/nets/pins. Extraction used Magic SPICE from the routed DEF/LEF (`MAGIC_EXT_USE_GDS=false`), not direct GDS extraction | `flow/reports/lvs.netgen.rpt`, `lvs.netgen.json` |
-| Antenna | **FAILED** — 1,158 violating nets, 2,844 violating pins, 0 antenna diodes | `flow/reports/antenna_summary.rpt`, `final_metrics.json` |
-| Pre-PnR setup timing | Positive worst slack in all three corners: SS 65.40 ns, TT 72.24 ns, FF 74.96 ns; 0 setup violations | `flow/reports/timing_prepnr_metrics.json` |
-| Pre-PnR hold timing | Positive worst slack: FF 0.053 ns, TT 0.217 ns, SS 0.682 ns; 0 hold violations | `flow/reports/timing_prepnr_metrics.json` |
-| Pre-PnR max slew / max cap | Violations reported: max slew 11,771 (SS) / 4,497 (TT, FF); max cap 323 (SS) / 1 (TT, FF) | `flow/reports/timing_prepnr_metrics.json` |
-| Post-route timing | **Not run** — see limits | — |
-| Independent artifact check | **PASS** (`python3 tests/asic_check.py die`): GDSII, manifest, PNG source/pixel hashes and 15 report hashes verified | `tests/asic_check.py` |
+| Magic DRC | **0 errors** | `reports/drc.magic.lyrdb` has no items; 22-minute Magic run on the final GDS |
+| KLayout DRC | **0 errors** across 257 rule entries (256 rule categories + totals key) | `flow/reports/klayout_drc.json` (Sky130 KLayout DRC deck) |
+| KLayout vs. Magic XOR | **0 differences** | `flow/reports/klayout_xor.log`: `Total XOR differences: 0` |
+| Detailed-route DRC | **0 errors** | `route__drc_errors = 0`; antenna 0 net / 0 pin violations |
+| Netgen LVS | **PASS: unique match** | 95,683 devices and 93,665 nets on both sides; 0 device/net/property/unmatched errors |
+| Antenna | **PASS: 0 nets / 0 pins** | GRT pre-DRT diode repair plus five post-DRT OpenROAD `repair_antennas ... -diode_only` rounds with DRT reruns (residual 820 → 494 → 113 → 30 → 3 → 1 → 0) |
+| Illegal overlap | **0** | `magic__illegal_overlap__count = 0` |
+| Disconnected pins | **0 / 0 critical** | `design__disconnected_pin__count = 0` checked on the clean routed ODB |
+| Synthesis | clean | 0 unmapped cells, 0 check errors, 0 lint errors, 0 inferred latches |
+| Manufacturability report | DRC/LVS/Antenna Passed | `flow/reports/manufacturability.rpt` |
 
-`flow/reports/manufacturability.rpt` is the LibreLane summary: DRC Passed, LVS
-Passed, Antenna Failed (2,844 pin violations, 1,158 net violations).
+**LVS extraction note:** Magic SPICE extraction reads the routed DEF/LEF
+(`MAGIC_EXT_USE_GDS=false`), not the GDS directly; Netgen compares it with the
+synthesized netlist including all 7,689 antenna diodes. GDS integrity is checked
+separately by Magic DRC, KLayout DRC and KLayout-vs-Magic XOR (0 differences).
 
-LVS provenance: the Magic SPICE netlist was extracted from the routed DEF/LEF
-(`MAGIC_EXT_USE_GDS=false`, the LibreLane default), and Netgen compared that
-netlist with the synthesized netlist. It was not a direct GDS extraction. GDS
-integrity is checked separately by Magic DRC, KLayout DRC and KLayout-vs-Magic
-XOR (0 differences).
+**LVS gate/connection fix:** external OpenROAD diode-repair scripts originally
+wrote ODB files without global PG connections, leaving 4,554 late antenna diodes
+with dangling power pins. LibreLane FillInsertion's `write_views` wrote the
+final DEF/ODB with logical connections restored; the fixed ODB has 7,689
+connected diodes, 0 dangling PG pins and needs no reroute.
 
-## Limits and skipped steps
+## Provenance and CI
 
-- **Post-route timing is not available.** `OpenROAD.STAPostPNR` hung in
-  OpenROAD clock-skew reporting on this machine, so finishing runs skipped it
-  and set `RUN_MCSTA=false`. The timing values in `final_metrics.json` are
-  carried from the pre-PnR STA (`timing2`), not post-route STA. The
-  Setup/Hold violation checkers in the final flow therefore do not constitute
-  post-route timing closure. Pre-PnR max-slew and max-cap violations remain as
-  listed above.
-- **LVS extraction basis.** Netgen LVS passed on Magic SPICE extracted from the
-  routed DEF/LEF, not directly from the GDS. Direct GDS checks are Magic DRC,
-  KLayout DRC and KLayout-vs-Magic XOR (all clean).
-- **Antenna check failed.** 1,158 nets / 2,844 pins violate antenna rules.
-  `RUN_ANTENNA_REPAIR=false` because OpenROAD `repair_antennas` hit a maze
-  router heap-underflow error during diode insertion. DRT jumper-only antenna
-  repair ran, but antenna violations remain and 0 diodes were inserted.
-- **Skipped/disabled flow options.**
-  - `RUN_POST_CTS_RESIZER_TIMING=false` (OpenROAD crashed inside
-    `repair_timing`; setup slack was already large).
-  - `RUN_IRDROP_REPORT=false`; no IR-drop, EM, thermal, density, DFM, package,
-    ESD or reliability signoff was performed.
-  - `ERROR_ON_*` gates were set false so the flow writes reports and the final
-    GDS even when checks flag problems.
-- **Core-only scope.** The layout has no padframe, IO ring, analog blocks,
-  MMU, caches, 64 MiB RAM or SoC peripherals. It is the 2-strand E-core RTL
-  configuration (`NUM_STRANDS=2`) at a 100 ns clock, not the full 4-strand P-core
-  or the 2P + 2E SoC cluster.
-- **Not silicon, not tapeout.** This is an open-source tool result and is not
-  foundry-qualified signoff. No tapeout or fabrication occurred.
-- **Dieshot rendering.** `thingmabob_dieshot.png` is a deterministic
-  rasterization of the real GDSII hierarchy using an illustrative Sky130
-  optical palette. It is not an image-generation model output, not a
-  micrograph and not a measurement of fabricated silicon.
+- **Flow:** `flow/config.json` (LibreLane 3.1.0rc1). Synthesis, floorplan,
+  placement, CTS, global routing and the first DRT run used the full Classic
+  flow. Post-DRT antenna repair used five external OpenROAD diode-only
+  repair rounds with DRT reruns; the resulting clean routed ODB (antenna 0/0,
+  DRC 0, PG connected) is archived at `flow/checkpoint/routed.odb` (Git LFS).
+- **Signoff tail:** the final GDS and all signoff checks come from resumed
+  LibreLane stages (`final17`/`final18`) run from that clean routed checkpoint
+  with 80 ns signoff constraints, `RUN_MAGIC_WRITE_LEF=false`,
+  `-F Odb.RemoveRoutingObstructions -S Odb.CheckDesignAntennaProperties`.
+  `flow/runs/final18/flow.log` shows the signoff tail completing through stage
+  80/80 and writing `flow/runs/final18/final/`.
+- **CI:** `.github/workflows/asic.yml` has a `test` job that runs `make test`
+  and `python3 tests/asic_check.py die`, and a `gds` job that pulls LibreLane
+  3.1.0rc1, restores the routed checkpoint from Git LFS and re-runs this exact
+  signoff tail in Docker, then verifies the fresh GDS, 3-corner STA, DRC, XOR,
+  LVS and manufacturability reports with `tests/asic_check.py flowrun` and
+  uploads the fresh GDS, dieshot and reports. CI runs the signoff tail from the
+  checkpoint (about an hour), not the several-hour full RTL-to-GDS flow.
 
-## Checking and re-rendering
+## Skipped, disabled or limited items
+
+- **50 ns target missed:** physical implementation was routed at 50 ns (20 MHz);
+  post-route SS setup at 50 ns failed by 21.36 ns (8,082 violations). Signoff
+  reports and the committed config use 80 ns (12.5 MHz) with 16 ns IO delays.
+  A fresh run from `flow/config.json` starts at 80 ns and may produce a slightly
+  different layout.
+- **Magic.WriteLEF disabled:** `RUN_MAGIC_WRITE_LEF=false` (earlier resumed
+  run produced an empty LEF); `Odb.CheckDesignAntennaProperties` was skipped
+  because it requires that LEF view.
+- **IR-drop/EM/thermal/DFM not run:** `RUN_IRDROP_REPORT=false`; no IR-drop,
+  electromigration, thermal, density, DFM, package, ESD or reliability signoff.
+- **DRVs remain:** post-route max slew/cap violations listed above are reported,
+  not fixed.
+- **Power-grid violation checker:** the gate is enabled
+  (`ERROR_ON_PDN_VIOLATIONS=true`); it ran in the full-flow stage (`final6`,
+  metric 0) but was not re-run in the resumed tail (the PDN was not regenerated).
+  The CI baseline metric carries `design__power_grid_violation__count = 0`.
+- **Resumed-flow provenance:** the committed GDS comes from resumed local
+  stages with an archived routed checkpoint, not from a single uninterrupted
+  RTL-to-GDS invocation; the antenna repair loop required manual rounds.
+
+## Limits
+
+- Open-source pre-tapeout result, **not foundry-qualified signoff**, not taped
+  out and not measured silicon.
+- Core-only: no padframe, IO cells, analog, MMU, caches, 64 MiB RAM or SoC
+  peripherals; no SRAM macros and no FPGA fabric.
+- Full 4-strand P-core configuration only; the 2P + 2E SoC cluster is not
+  implemented in this die.
+- Timing uses three open PDK STA corners with ideal clocks/reset and no
+  extracted-package or IR-drop effects; setup/hold closure at 80 ns does not
+  imply max-transition/capacitance or signoff-quality closure.
+- LVS uses DEF/LEF SPICE extraction, not direct GDS extraction; GDS is checked
+  by DRC and XOR instead.
+- The dieshot PNG is a stylized deterministic optical rasterization of the real
+  GDSII geometry, not a micrograph or fabricated-silicon measurement.
+
+## Checking
 
 ```bash
-git lfs install && git lfs pull   # after a fresh clone, fetch the real GDS
-python3 tests/asic_check.py die   # or: make die-check
-make dieshot                      # re-render PNG from die/thingmabob.gds
+python3 tests/asic_check.py die
+make die-check
+make dieshot
 ```
 
-`tests/asic_check.py` parses the GDSII stream independently of LibreLane/Magic,
-checks library/version/units, top-cell counts, flattened layer/datatype counts,
-hierarchy bounds, manifest/input/report hashes, and decodes the PNG to verify its
-source hash, pixel hash and basic die/package contrast. The flow outputs under
-`flow/runs/` are large intermediates and are git-ignored; the archived reports
-in `flow/reports/` are included.
+`tests/asic_check.py` independently parses `thingmabob.gds` and
+`thingmabob_dieshot.png`, checks every hash, geometry, hierarchy and layer
+count, validates the manifest and archived reports, and confirms DRC 0, XOR 0,
+LVS unique match, antenna 0/0 and clean 3-corner post-route timing at 80 ns.
