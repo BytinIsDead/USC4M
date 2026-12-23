@@ -14,10 +14,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out repository (with Git LFS)
+      - name: Check out repository (without LFS objects)
         uses: actions/checkout@v5
         with:
-          lfs: true
+          lfs: false
+      - name: Fetch die GDS from Git LFS
+        run: |
+          git lfs install
+          git lfs pull --include="die/thingmabob.gds"
+          ls -l die/thingmabob.gds
       - name: Install Icarus Verilog
         run: |
           sudo apt-get update
@@ -106,7 +111,6 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/ci-artifacts"
-          cp "$RUNNER_TEMP/librelane-ci.log" "$RUNNER_TEMP/ci-artifacts/" 2>/dev/null || true
           if [ -d flow/runs/ci ]; then
             cp flow/runs/ci/final/gds/kestrel_t2m_core.gds "$RUNNER_TEMP/ci-artifacts/" 2>/dev/null || true
             cp flow/runs/ci/final/metrics.json "$RUNNER_TEMP/ci-artifacts/final_metrics.json" 2>/dev/null || true

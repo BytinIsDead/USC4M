@@ -18,7 +18,8 @@ These files are not a foundry-qualified tapeout package. Read the limits in
 | `config.json` | LibreLane Classic configuration: `NUM_STRANDS=4` (4-strand P-core), 80 ns (12.5 MHz) signoff clock, 16 ns IO delays, `FP_CORE_UTIL=12`, `PL_TARGET_DENSITY_PCT=13`, 3-corner MCSTA, GRT/DRT diode-only antenna repair, `RUN_MAGIC_WRITE_LEF=false` |
 | `constraints.sdc` | Pin delays, clock uncertainty/transition, derate, max fanout/transition/capacitance, reset false path; reads `CLOCK_PERIOD` and `IO_DELAY_CONSTRAINT` from the flow config |
 | `checkpoint/` | Clean routed ODB (`routed.odb`, Git LFS), 80 ns signoff SDC, netlist header/Verilog header and baseline metrics used to run the deterministic signoff tail locally and in GitHub Actions |
-| `reports/` | Small archived signoff reports and metrics copied from the completed runs (`final_metrics.json`, 3-corner pre-PnR and post-route timing metrics, Magic/KLayout DRC, XOR, Netgen LVS, antenna summary, disconnected pins, wirelength, synthesis metrics, manufacturability report) |
+| `reports/` | Small archived signoff reports and metrics copied from the completed runs (`final_metrics.json`, 3-corner pre-PnR and post-route timing metrics, the failed 50 ns target timing metrics, Magic/KLayout DRC, XOR, Netgen LVS, antenna summary, disconnected pins, wirelength, synthesis metrics, manufacturability report) |
+| `build_final.py` | Regenerates `die/thingmabob.die.json` and the archived `flow/reports/` files from the local `flow/runs/` directories (copies the final GDS; renders the PNG only if missing or with `--render`) |
 | `runs/` | Full run directories (git-ignored; large) |
 
 ## Configuration choices and provenance
@@ -50,7 +51,7 @@ These files are not a foundry-qualified tapeout package. Read the limits in
 - **Timing/STA:** `RUN_POST_CTS_RESIZER_TIMING=true`, `RUN_MCSTA=true`,
   `STA_THREADS=4`, corners `nom_tt_025C_1v80`, `max_ss_100C_1v60`,
   `min_ff_n40C_1v95`. OpenROAD clock-skew reporting and 3-corner post-route STA
-  completed (8.5 minutes for post-route STA). Post-route max slew/cap DRVs
+  completed (6.7 minutes for post-route STA). Post-route max slew/cap DRVs
   remain: SS 31,272 slew / 4,652 cap, TT 2,231 / 1,072, FF 1 / 499; these are
   reported, not fixed.
 - **Magic.WriteLEF / antenna properties:** `RUN_MAGIC_WRITE_LEF=false` because
@@ -80,6 +81,16 @@ is archived as `flow/checkpoint/routed.odb` (Git LFS). The archived
 `timing_prepnr_metrics.json` was re-run at the 80 ns signoff clock on the same
 synthesized netlist; `timing_postroute_metrics.json` is the 3-corner
 post-route STA of the clean routed layout at 80 ns.
+`timing_50ns_failed_metrics.json` archives the failed 50 ns post-route STA
+(-21.363 ns SS setup slack, 8,082 violations) measured on the intermediate
+routed design with 494 antenna-violating nets before the final diode repair
+rounds. `flow/build_final.py` regenerates `die/thingmabob.die.json` and
+`flow/reports/` from the local `flow/runs/` directories; the run directories
+themselves are git-ignored. The resumed signoff tail ran with
+`DRT_ANTENNA_REPAIR_ITERS=1` and `DRT_ANTENNA_REPAIR_DIODE_ONLY=false`; the
+committed `flow/config.json` enables diode-only DRT repair (`10` iterations)
+for full RTL-to-GDS runs. DetailedRouting is skipped in the resumed tail and
+in CI, so these two DRT values do not change the committed GDS or reports.
 
 Because a full RTL-to-GDS run takes several hours, the signoff tail can be
 re-run deterministically from the routed checkpoint:

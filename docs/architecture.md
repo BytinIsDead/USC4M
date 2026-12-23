@@ -348,7 +348,7 @@ GDSII geometry with `tools/render_asic_dieshot.py`. Observed `make die-check`:
 layer/datatype pairs, 562,889 top-level SREFs, 26,716,052 flattened boundary
 instances, bounds 2205.335 × 2216.055 µm; decoded 1600 × 1600 PNG metadata
 and pixel hash match with 295 sampled colour bins; manifest, input hashes and
-16 archived reports match. Open-source signoff results (Magic/KLayout DRC 0,
+17 archived reports match. Open-source signoff results (Magic/KLayout DRC 0,
 XOR 0, Netgen LVS unique match, antenna 0/0, clean 3-corner post-route timing
 at 80 ns with remaining max slew/cap DRVs, and the missed 50 ns target) are
 recorded in [die/README.md](../die/README.md); `.github/workflows/asic.yml`

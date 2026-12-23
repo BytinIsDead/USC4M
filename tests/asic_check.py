@@ -706,6 +706,20 @@ def check(artifact_dir: Path) -> list[str]:
     for metric_key in ("design__max_slew_violation__count", "design__max_cap_violation__count"):
         if fm.get(metric_key) != pm.get(metric_key):
             fail(f"{metric_key} in final_metrics.json does not match post-route metrics")
+    t50 = json.loads(need_report("timing_50ns_failed_metrics.json").read_text())
+    m50 = t50.get("metrics", {})
+    if t50.get("clock_period_ns") != 50.0:
+        fail("50 ns target report must describe the 50 ns clock")
+    ss50 = m50.get("timing__setup__ws__corner:max_ss_100C_1v60")
+    vio50 = m50.get("timing__setup_vio__count__corner:max_ss_100C_1v60")
+    if ss50 is None or vio50 is None or ss50 >= 0 or vio50 <= 0:
+        fail("50 ns target report does not show a failed SS setup check")
+    target = timing.get("implementation_target", {})
+    if (target.get("clock_period_ns") != 50.0 or
+            not math.isclose(target.get("postroute_ss_setup_slack_ns", 0), ss50,
+                             rel_tol=1e-6, abs_tol=1e-5) or
+            target.get("postroute_ss_setup_violations") != vio50):
+        fail("manifest 50 ns target does not match timing_50ns_failed_metrics.json")
     dr = json.loads(need_report("detailed_routing_metrics.json").read_text())
     if dr.get("route__drc_errors") != 0:
         fail("detailed_routing_metrics.json route__drc_errors is not zero")
@@ -853,8 +867,12 @@ def check_flowrun(run_dir: Path, manifest_path: Path | None = None) -> list[str]
         fail("final metrics design__power_grid_violation__count is not zero")
     if fm.get("flow__errors__count", 0) != 0:
         fail(f"final metrics flow__errors__count = {fm.get('flow__errors__count')}")
+    has_pdn = "design__power_grid_violation__count" in fm
+    pdn_text = "PDN, " if has_pdn else ""
+    pdn_note = "" if has_pdn else " (PDN checker not re-run in this tail)"
     lines.append("PASS  Final metrics: detailed-route DRC, Magic DRC, KLayout DRC, XOR, "
-                 "LVS, illegal overlaps, disconnected pins, PDN, macros and antenna are all 0")
+                 "LVS, illegal overlaps, disconnected pins, " + pdn_text +
+                 "macros and antenna are all 0" + pdn_note)
 
     post_dirs = sorted(p for p in run_dir.iterdir()
                        if p.is_dir() and p.name.endswith("-openroad-stapostpnr"))
@@ -912,8 +930,33 @@ def check_flowrun(run_dir: Path, manifest_path: Path | None = None) -> list[str]
         man_bounds = tuple(g.get("bounds_um", []))
         if len(man_bounds) != 4 or any(abs(a - c) > 0.011 for a, c in zip(b_um, man_bounds)):
             fail(f"fresh GDS bounds {b_um} differ from committed manifest {man_bounds}")
-        lines.append(f"PASS  Fresh GDS matches committed manifest top cell, library and "
-                     f"die bounds {man_bounds} um")
+        man_structs = g.get("structures")
+        if man_structs is not None and len(parsed["structures"]) != man_structs:
+            fail(f"fresh GDS structure count {len(parsed['structures'])} differs from "
+                 f"committed manifest {man_structs}")
+        man_top = g.get("top_counts", {})
+        if man_top.get("srefs") is not None and top_counts["srefs"] != man_top["srefs"]:
+            fail(f"fresh GDS top SREF count {top_counts['srefs']} differs from committed "
+                 f"manifest {man_top['srefs']}")
+        if man_top.get("boundaries") is not None and top_counts["boundaries"] != man_top["boundaries"]:
+            fail(f"fresh GDS top boundary count {top_counts['boundaries']} differs from "
+                 f"committed manifest {man_top['boundaries']}")
+        if (g.get("flattened_boundary_instances") is not None and
+                bound_instances != g["flattened_boundary_instances"]):
+            fail(f"fresh GDS flattened boundary count {bound_instances} differs from "
+                 f"committed manifest {g['flattened_boundary_instances']}")
+        die = man.get("die", {})
+        man_wl = die.get("routed_wirelength_um")
+        if man_wl is not None and not math.isclose(fm.get("route__wirelength", -1), man_wl, rel_tol=1e-6):
+            fail(f"fresh route wirelength {fm.get('route__wirelength')} differs from "
+                 f"committed manifest {man_wl}")
+        man_vias = die.get("routed_vias")
+        if man_vias is not None and fm.get("route__vias") != man_vias:
+            fail(f"fresh via count {fm.get('route__vias')} differs from committed manifest {man_vias}")
+        lines.append(f"PASS  Fresh GDS matches committed manifest: top cell, library, die bounds "
+                     f"{man_bounds} um, {len(parsed['structures'])} structures, "
+                     f"{top_counts['srefs']:,} SREFs, {bound_instances:,} boundary instances, "
+                     f"wirelength {fm.get('route__wirelength')}, vias {fm.get('route__vias')}")
     return lines
 
 

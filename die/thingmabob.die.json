@@ -9,7 +9,8 @@
     },
     "flow_config": {
       "path": "flow/config.json",
-      "sha256": "80f19f905c97f39139d240b82f83e33a9b67afe29cca1142751d295b5341f26d"
+      "sha256": "80f19f905c97f39139d240b82f83e33a9b67afe29cca1142751d295b5341f26d",
+      "note": "Flow configuration for full RTL-to-GDS runs and for the CI signoff tail. The committed signoff tail (final17/final18) was resumed with DRT_ANTENNA_REPAIR_ITERS=1 and DRT_ANTENNA_REPAIR_DIODE_ONLY=false; DetailedRouting is skipped in the resumed tail, so these two DRT values do not change the committed GDS or signoff reports."
     },
     "constraints_sdc": {
       "path": "flow/constraints.sdc",
@@ -199,6 +200,11 @@
       "bytes": 314
     },
     {
+      "path": "flow/reports/timing_50ns_failed_metrics.json",
+      "sha256": "cd8fb7ddcb6debcf8d9621054915628fe5a29fd9d0e5e641f4a0ebe6df4c7c89",
+      "bytes": 12145
+    },
+    {
       "path": "flow/reports/timing_postroute_metrics.json",
       "sha256": "d6a70ba21bc8c28e5907bd5860162ee030c51606cb47fdc26ade2a54f149cc31",
       "bytes": 7287
@@ -253,9 +259,11 @@
       "implementation_target": {
         "clock_period_ns": 50.0,
         "clock_frequency_mhz": 20.0,
+        "io_delay_ns": 10.0,
         "postroute_ss_setup_slack_ns": -21.3628765,
         "postroute_ss_setup_violations": 8082,
-        "note": "Measured on the routed design before the final antenna-diode repair rounds; the final routed design has slightly later arrival and a clean 80 ns signoff."
+        "report": "flow/reports/timing_50ns_failed_metrics.json",
+        "note": "Measured on the intermediate routed design (494 antenna-violating nets) before the final antenna-diode repair rounds; the final routed design has slightly later arrival and a clean 80 ns signoff."
       }
     },
     "drc": {
@@ -303,7 +311,7 @@
     "No SRAM macros or memory-compiler blocks: the RTL register files synthesize into standard-cell flip-flops. No FPGA fabric or bitstream in the GDS.",
     "Core-only layout: no padframe, IO ring, analog blocks, MMU, caches, 64 MiB RAM or SoC peripherals.",
     "Uses the full 4-strand P-core RTL configuration (NUM_STRANDS=4). The 2P + 2E SoC cluster is not implemented in this die.",
-    "20 MHz (50 ns) was the implementation target, but post-route SS setup STA at 50 ns failed by 21.36 ns (8082 violations). The signed-off clock is 80 ns (12.5 MHz) with 16 ns IO delays: post-route setup slack SS +2.814 ns, TT +33.900 ns, FF +45.603 ns, and hold slack SS +0.898 ns, TT +0.329 ns, FF +0.114 ns, all with 0 violations in all three corners.",
+    "20 MHz (50 ns) was the implementation target, but post-route SS setup STA at 50 ns failed by 21.36 ns (8082 violations; flow/reports/timing_50ns_failed_metrics.json). The signed-off clock is 80 ns (12.5 MHz) with 16 ns IO delays: post-route setup slack SS +2.814 ns, TT +33.900 ns, FF +45.603 ns, and hold slack SS +0.898 ns, TT +0.329 ns, FF +0.114 ns, all with 0 violations in all three corners.",
     "Post-route max slew and max capacitance design-rule violations remain (SS 31,272 slew / 4,652 cap; TT 2,231 / 1,072; FF 1 / 499). Setup/hold closure does not imply DRV closure.",
     "Timing uses three open PDK STA corners (TT 25C 1.8V, SS 100C 1.6V, FF -40C 1.95V), 5% derate, 0.25 ns clock uncertainty, reset false path and ideal reset network; no IR-drop, EM, thermal, density, DFM, package, ESD or reliability signoff was performed.",
     "Post-route STA input/output delays are 16 ns (20% of the 80 ns signoff period).",

@@ -53,6 +53,12 @@ Setup/hold pass with zero violations at all three corners at 80 ns:
 | `max_ss_100C_1v60` (SS 100 °C, 1.60 V) | +40.919 | +0.624 | +2.814 | +0.898 |
 | `min_ff_n40C_1v95` (FF -40 °C, 1.95 V) | +56.213 | +0.042 | +45.603 | +0.114 |
 
+The failed 50 ns measurement is archived in
+`flow/reports/timing_50ns_failed_metrics.json` (50 ns clock, 10 ns IO delays,
+measured on the intermediate routed design with 494 antenna-violating nets
+before the final diode repair rounds): SS setup slack -21.363 ns with 8,082
+violations, TT +9.807 ns, FF +21.599 ns, hold 0 violations.
+
 Timing setup: `RUN_MCSTA=true`, `STA_THREADS=4`, 5% derate, 0.25 ns clock
 uncertainty, ideal reset network with false path, `RUN_POST_CTS_RESIZER_TIMING=true`.
 **DRV limit:** post-route max slew/cap violations remain: SS 31,272 slew /
@@ -98,6 +104,12 @@ connected diodes, 0 dangling PG pins and needs no reroute.
   `-F Odb.RemoveRoutingObstructions -S Odb.CheckDesignAntennaProperties`.
   `flow/runs/final18/flow.log` shows the signoff tail completing through stage
   80/80 and writing `flow/runs/final18/final/`.
+- **Report owner:** `flow/build_final.py` regenerates `die/thingmabob.die.json`
+  and `flow/reports/` from the local git-ignored `flow/runs/` directories. The
+  resumed tail ran with `DRT_ANTENNA_REPAIR_ITERS=1` and
+  `DRT_ANTENNA_REPAIR_DIODE_ONLY=false`; DetailedRouting is skipped in the
+  resumed tail and in CI, so those two DRT values do not change the committed
+  GDS or reports.
 - **CI:** `.github/workflows/asic.yml` has a `test` job that runs `make test`
   and `python3 tests/asic_check.py die`, and a `gds` job that pulls LibreLane
   3.1.0rc1, restores the routed checkpoint from Git LFS and re-runs this exact
