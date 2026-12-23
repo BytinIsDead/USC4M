@@ -554,6 +554,44 @@ def check(artifact_dir: Path) -> list[str]:
         fail("PNG Pixels-SHA256 metadata mismatch")
     if px_sha != man["dieshot"]["pixels_sha256"]:
         fail("PNG decoded pixel SHA-256 mismatch")
+    # Reconcile the annotated overlays embedded in the PNG with the GDS itself.
+    overlay_raw = meta.get("Overlay-Data")
+    if overlay_raw:
+        try:
+            overlay = json.loads(overlay_raw)
+        except ValueError:
+            fail("PNG Overlay-Data is not valid JSON")
+        ov_cls = {}
+        ov_pts = []
+        for el in parsed["structures"][top]["elements"]:
+            if el[0] != "sref":
+                continue
+            c = el[1].replace("sky130_fd_sc_hd__", "")
+            if c.startswith("decap_") or c.startswith("fill_"):
+                k = "fill"
+            elif c.startswith("tapvpwrvgnd"):
+                k = "tap"
+            elif c == "diode_2":
+                k = "antenna"
+            elif c.startswith("df") or c.startswith("sedf") or c.startswith("edf"):
+                k = "flipflop"
+            else:
+                k = "logic"
+            ov_cls[k] = ov_cls.get(k, 0) + 1
+            ov_pts.append((k, el[2][0] / 1000.0, el[2][1] / 1000.0))
+        if overlay.get("classes") != ov_cls:
+            fail("PNG Overlay-Data class counts do not match top-level GDS SREFs")
+        for z in overlay.get("zones", []):
+            x0, x1, y0, y1 = z["rect_um"]
+            got = {}
+            for k, xu, yu in ov_pts:
+                if x0 <= xu < x1 and y0 <= yu < y1:
+                    got[k] = got.get(k, 0) + 1
+            if got != z["counts"]:
+                fail(f"PNG Overlay-Data zone {z.get('name')} counts do not match GDS SREFs")
+            std = got.get("logic", 0) + got.get("flipflop", 0) + got.get("antenna", 0)
+            if std != z.get("std_cells"):
+                fail(f"PNG Overlay-Data zone {z.get('name')} std_cells mismatch")
     # Basic decoded-image sanity: package surround is dark, die has rich detail.
     def avg_box(x0, y0, x1, y1):
         s = n = 0

@@ -14,7 +14,7 @@ silicon.
 | --- | --- |
 | `thingmabob.gds` | Real GDSII v3 stream-out, library/top cell `kestrel_t2m_core`, **223,367,576 bytes**, SHA-256 `0ef68abe87325af49e3ff810e7c4f0a0006a57c8985fc6311588cf83f0ffc803`; stored in Git LFS |
 | `thingmabob.die.json` | Machine-readable manifest (schema `thingmabob-asic-die-1`): input/GDS/PNG hashes, parsed geometry, hierarchy, layer counts, metrics, hashed report list and signoff summary |
-| `thingmabob_dieshot.png` | 1600 × 1600 RGB die-shot-style render rasterized directly from the flattened GDSII geometry, 4,832,640 bytes, SHA-256 `a25493ac5bd50506e911479761881b62a63b21add25d4e3d0ab337d920598c98`; stylized palette/lighting, **not a micrograph** |
+| `thingmabob_dieshot.png` | 1600 × 1806 RGB annotated die diagram rasterized directly from the flattened GDSII geometry (renderer `thmb-asic-dieshot-5`), 5,146,712 bytes, SHA-256 `c6da3f38185d8dc9b45c09ca19657e192f04b8494127661b4039e7abdff8dc96`; dark optical-style base with translucent green/blue measured placement-density zones (each green box prints its std-cell and fill+tap counts), bold labels, edge-pin ticks and captions, a power-grid callout and a title/legend band; overlay counts, pin ticks and strap data are derived from the same GDS stream, while the zone rectangles are fixed bay-index ranges on the computed 15 x 15 power-bay grid; stylized palette/lighting, **not a micrograph** |
 
 ## Geometry and composition
 
@@ -153,8 +153,16 @@ connected diodes, 0 dangling PG pins and needs no reroute.
   imply max-transition/capacitance or signoff-quality closure.
 - LVS uses DEF/LEF SPICE extraction, not direct GDS extraction; GDS is checked
   by DRC and XOR instead.
-- The dieshot PNG is a stylized deterministic optical rasterization of the real
-  GDSII geometry, not a micrograph or fabricated-silicon measurement.
+- The annotated dieshot PNG is a stylized deterministic optical-style
+  rasterization of the real GDSII geometry with overlays derived from the same
+  GDS: green/blue rectangles are fixed bay-index ranges on the computed 15 x 15
+  power-bay grid showing measured placement density from top-cell SREF counts
+  (the green zones are ~80% fill/tap cells and only ~13% to ~29% denser in
+  standard cells than the die-wide bay mean, and every box prints both counts);
+  they are not hard macros or functional blocks. Pin ticks, layer tags and group
+  captions come from top-cell TEXT records; the power-grid callout comes from the
+  30 met4 + 30 met5 long top-level strap rectangles, anchored to the computed
+  zone edges. It is not a micrograph or fabricated-silicon measurement.
 
 ## Checking
 

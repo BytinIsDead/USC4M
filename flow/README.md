@@ -146,6 +146,11 @@ make dieshot
 ```
 
 `tests/asic_check.py` parses the GDSII independently, verifies the manifest
-hashes and geometry, decodes the dieshot PNG and checks its metadata/pixel hash,
-and verifies the archived report hashes and contents (DRC 0, XOR 0, LVS unique
-match, antenna 0/0, clean 3-corner post-route timing at 80 ns).
+hashes and geometry, decodes the annotated dieshot PNG and checks its
+metadata/pixel hash, and verifies the archived report hashes and contents
+(DRC 0, XOR 0, LVS unique match, antenna 0/0, clean 3-corner post-route timing
+at 80 ns). `make dieshot` re-renders `die/thingmabob_dieshot.png` from the
+committed GDS with the same stdlib-only renderer that CI runs on the fresh GDS;
+the overlay measurements (class and zone counts, pin ticks, strap pairs) are
+derived from that GDS at render time, while the zone rectangles are fixed
+bay-index ranges on the computed 15 x 15 power-bay grid.

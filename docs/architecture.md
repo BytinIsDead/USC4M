@@ -342,12 +342,16 @@ Separate from `make test`, `make die-check` validates the real ASIC die
 artifacts in `die/` (`thingmabob.gds`, `thingmabob.die.json` and
 `thingmabob_dieshot.png`) and the archived reports in `flow/reports/` with the
 independent GDSII/manifest/PNG parser in `tests/asic_check.py`; it does not
-regenerate them. `make dieshot` rasterizes the PNG directly from the existing
-GDSII geometry with `tools/render_asic_dieshot.py`. Observed `make die-check`:
+regenerate them. `make dieshot` rasterizes the annotated die diagram directly
+from the existing GDSII geometry with `tools/render_asic_dieshot.py` (optical-style
+base plus translucent measured placement-density zones in fixed bay-index ranges,
+edge-pin labels, a power-strap callout and a title band; overlay counts, pin
+ticks and strap numbers are derived from the same GDS). Observed
+`make die-check`:
 **PASS** — GDSII v3 `kestrel_t2m_core`, 148 structures, 223,367,576 bytes, 34
 layer/datatype pairs, 562,889 top-level SREFs, 26,716,052 flattened boundary
-instances, bounds 2205.335 × 2216.055 µm; decoded 1600 × 1600 PNG metadata
-and pixel hash match with 295 sampled colour bins; manifest, input hashes and
+instances, bounds 2205.335 × 2216.055 µm; decoded 1600 × 1806 annotated PNG
+metadata and pixel hash match with 177 sampled colour bins; manifest, input hashes and
 17 archived reports match. Open-source signoff results (Magic/KLayout DRC 0,
 XOR 0, Netgen LVS unique match, antenna 0/0, clean 3-corner post-route timing
 at 80 ns with remaining max slew/cap DRVs, and the missed 50 ns target) are
@@ -388,9 +392,10 @@ not compare against a third-party SPARC V9 simulator.
   violations remain and the flow is not foundry-qualified. See
   `die/README.md` for exact numbers and skipped steps.
 - A physical implementation of the full 2P + 2E SoC. The die is core-only; the
-  64 MiB RAM exists only in `t2emu`. The die-shot PNG in `die/` is a stylized
-  render of the real GDSII geometry, not a silicon micrograph or fabrication
-  result.
+  64 MiB RAM exists only in `t2emu`. The annotated die PNG in `die/` is a
+  stylized optical-style render of the real GDSII geometry with overlays
+  computed from the same GDS; the boxes are measured placement-density zones,
+  not hard macros, and it is not a silicon micrograph or fabrication result.
 
 **Natural next steps**
 

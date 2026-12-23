@@ -1,16 +1,38 @@
 #!/usr/bin/env python3
-"""Render a die-shot-style PNG directly from the LibreLane/OpenROAD GDSII.
+"""Render a clean, annotated die diagram directly from the LibreLane/OpenROAD GDSII.
 
-The parser accepts GDSII streams with BOUNDARY, PATH, BOX, SREF and AREF
-elements and handles rotations/reflections/magnification.  It supports the
-delivered two-level hierarchy (top cell plus leaf standard cells); deeper
+The parser accepts GDSII streams with BOUNDARY, PATH, BOX, SREF, AREF and
+TEXT elements and handles rotations/reflections/magnification.  It supports
+the delivered two-level hierarchy (top cell plus leaf standard cells); deeper
 nesting raises an error.  Path segments are drawn with square ends (path
-end-cap types are not modeled).  Only per-cell geometry is kept in compact
-typed arrays and placements are walked directly onto the raster canvas, so a
-filled Sky130 core with hundreds of thousands of standard cells fits in
-memory.  Colors and restrained lighting are illustrative; this is not a
-micrograph or foundry process visualization.  Only the Python standard
-library is used; PNG/optics helpers are shared with render_dieshot.py.
+end-cap types are not modeled).
+
+The base image is a raster of the real flattened GDS geometry using exact
+area coverage per pixel (a deterministic dither table turns fractional pixel
+coverage into stochastic coverage, so narrow lower metals do not vanish or
+paint over the whole die).  A light optical finish adds bloom, relief, a
+slow thin-film hue drift and fine grain.  On top of that, the annotation
+stage draws translucent boxes, white labels, edge-pin ticks, callouts and a
+title band.  Overlay data is derived from the same GDS stream, with a fixed
+rectangular selection policy on the computed 15 x 15 power-bay grid:
+
+  * green boxes: fixed bay-index rectangles that form the densest standard-cell
+    (logic + flip-flop + antenna diode) zones of the die (about 507-582 standard
+    cells per bay versus ~450 for the die-wide bay mean).  These zones are still
+    mostly fill/tap cells, so each box states both its standard-cell count and
+    its fill + tap count;
+  * blue box: the central bay-aligned zone with the lowest standard-cell count,
+    dominated by decap/fill and tap cells;
+  * pin ticks and edge captions: signal-pin TEXT record positions, layers, names
+    and counts near the die edge;
+  * power-grid callout: long top-level met4 (vertical) and met5 (horizontal)
+    rectangles, anchored to the computed bay edges.
+
+The boxes are measured placement-density zones, NOT hard macros or functional
+blocks; the flattened layout has none.  Colors and lighting are illustrative
+and this is not a micrograph or foundry process visualization.
+Only the Python standard library is used; PNG/optics helpers are shared with
+render_dieshot.py.
 """
 
 from __future__ import annotations
@@ -18,6 +40,7 @@ from __future__ import annotations
 import argparse
 import gc
 import hashlib
+import json
 import math
 import struct
 import sys
@@ -30,11 +53,12 @@ from render_dieshot import (  # noqa: E402
     GdsError, downsample, finish_image, parse_real8, write_png,
 )
 
-RENDERER_VERSION = "thmb-asic-dieshot-4"
+RENDERER_VERSION = "thmb-asic-dieshot-5"
 DEFAULT_SIZE = 1600
-DEFAULT_MARGIN = 32
+DEFAULT_MARGIN = 18
 SUPERSAMPLE = 2
 SEED = 1000
+TITLE_BAND = 206
 
 RT_HEADER = 0x00
 RT_BGNLIB = 0x01
@@ -57,6 +81,8 @@ RT_ENDEL = 0x11
 RT_SNAME = 0x12
 RT_COLROW = 0x13
 RT_NODE = 0x15
+RT_TEXTTYPE = 0x16
+RT_STRING = 0x19
 RT_STRANS = 0x1A
 RT_MAG = 0x1B
 RT_ANGLE = 0x1C
@@ -64,30 +90,30 @@ RT_PATHTYPE = 0x21
 RT_BOX = 0x2D
 RT_BOXTYPE = 0x2E
 
-PACKAGE = (5, 7, 10)
-SILICON = (12, 24, 34)
+PACKAGE = (2, 3, 5)
+SILICON = (7, 13, 34)
 
 # Sky130A drawing layer/datatype -> (RGB, draw order).  Lower order draws first.
 # This is an artistic optical mapping, not a process stack.
 PALETTE: dict[tuple[int, int], tuple[tuple[int, int, int], int]] = {
-    (64, 20): ((25, 48, 59), 10),      # nwell
-    (64, 44): ((17, 36, 45), 11),      # pwell
-    (65, 20): ((41, 92, 84), 20),      # diff / active
-    (65, 44): ((28, 59, 58), 21),      # tap
-    (66, 20): ((158, 68, 47), 30),     # poly
-    (66, 44): ((237, 222, 190), 35),   # licon1
-    (67, 20): ((47, 99, 163), 40),     # li1
-    (67, 44): ((248, 238, 211), 45),   # mcon
-    (68, 20): ((172, 114, 58), 50),    # met1
-    (68, 44): ((252, 242, 214), 55),   # via
-    (69, 20): ((199, 144, 73), 60),    # met2
-    (69, 44): ((252, 242, 214), 65),   # via2
-    (70, 20): ((108, 154, 194), 70),   # met3
-    (70, 44): ((252, 242, 214), 75),   # via3
-    (71, 20): ((211, 172, 106), 80),   # met4
-    (71, 44): ((252, 242, 214), 85),   # via4
-    (72, 20): ((233, 199, 135), 90),   # met5
-    (75, 20): ((185, 160, 95), 92),    # capm
+    (64, 20): ((12, 24, 60), 10),      # nwell
+    (64, 44): ((9, 18, 46), 11),       # pwell
+    (65, 20): ((14, 44, 82), 20),      # diff / active
+    (65, 44): ((12, 62, 76), 21),      # tap
+    (66, 20): ((52, 40, 92), 30),      # poly
+    (66, 44): ((96, 96, 96), 35),      # licon1
+    (67, 20): ((32, 68, 122), 40),     # li1
+    (67, 44): ((104, 102, 98), 45),    # mcon
+    (68, 20): ((72, 92, 116), 50),     # met1
+    (68, 44): ((128, 128, 124), 55),   # via
+    (69, 20): ((88, 102, 96), 60),     # met2
+    (69, 44): ((136, 136, 130), 65),   # via2
+    (70, 20): ((150, 152, 106), 70),   # met3
+    (70, 44): ((170, 168, 144), 75),   # via3
+    (71, 20): ((232, 220, 122), 80),   # met4
+    (71, 44): ((236, 232, 196), 85),   # via4
+    (72, 20): ((252, 240, 152), 90),   # met5
+    (75, 20): ((190, 166, 96), 92),    # capm
 }
 
 
@@ -223,10 +249,12 @@ def parse_gds(data: bytes) -> dict:
             kind = rt
             layer = 0
             dtype = 0
+            texttype = 0
             xy = None
             width = 0
             pathtype = 0
             target = None
+            text = None
             colrow = None
             strans = 0
             mag = 1.0
@@ -242,6 +270,8 @@ def parse_gds(data: bytes) -> dict:
                     layer = struct.unpack(">h", ep)[0]
                 elif ert in (RT_DATATYPE, RT_BOXTYPE):
                     dtype = struct.unpack(">h", ep)[0]
+                elif ert == RT_TEXTTYPE:
+                    texttype = struct.unpack(">h", ep)[0]
                 elif ert == RT_XY:
                     xy = parse_xy(ep)
                 elif ert == RT_WIDTH:
@@ -252,6 +282,8 @@ def parse_gds(data: bytes) -> dict:
                     target = intern(ep)
                 elif ert == RT_COLROW:
                     colrow = struct.unpack(">2h", ep)
+                elif ert == RT_STRING:
+                    text = ep.rstrip(b"\x00").decode("latin1")
                 elif ert == RT_STRANS:
                     strans = struct.unpack(">H", ep)[0]
                 elif ert == RT_MAG:
@@ -278,6 +310,9 @@ def parse_gds(data: bytes) -> dict:
                     counts["arefs"] += 1
             elif kind == RT_TEXT:
                 counts["texts"] += 1
+                if xy and text is not None:
+                    elements.append(("text", layer, texttype, xy[0], text,
+                                     bool(strans & 0x8000), mag, angle))
             else:
                 counts["nodes"] += 1
         structures[sname] = {"elements": elements, "counts": counts}
@@ -286,13 +321,6 @@ def parse_gds(data: bytes) -> dict:
         raise GdsError("no structures in GDSII stream")
     return {"version": version, "library": libname, "unit_user": unit_user,
             "unit_m": unit_m, "structures": structures}
-
-
-def mat_mul4(a, b):
-    a0, a1, a2, a3 = a[:4]
-    b0, b1, b2, b3 = b[:4]
-    return (a0 * b0 + a2 * b1, a1 * b0 + a3 * b1,
-            a0 * b2 + a2 * b3, a1 * b2 + a3 * b3)
 
 
 def local_linear(reflect: bool, mag: float, angle: float):
@@ -524,6 +552,156 @@ def prepare(parsed: dict, top: str):
     return top_shapes, leaf_cache, placements, info
 
 
+# ---------------------------------------------------------------------------
+# Annotation data derived from the same GDS stream
+# ---------------------------------------------------------------------------
+
+def classify_cell(cell: str) -> str:
+    c = cell.replace("sky130_fd_sc_hd__", "")
+    if c.startswith("decap_") or c.startswith("fill_"):
+        return "fill"
+    if c.startswith("tapvpwrvgnd"):
+        return "tap"
+    if c == "diode_2":
+        return "antenna"
+    if c.startswith("df") or c.startswith("sedf") or c.startswith("edf"):
+        return "flipflop"
+    return "logic"
+
+
+def _strap_clusters(top_shapes, layer: int, vertical: bool):
+    entry = top_shapes.get((layer, 20))
+    centers = []
+    if entry is not None:
+        arr = entry[0]
+        for i in range(0, len(arr), 4):
+            x0, x1 = arr[i], arr[i + 2]
+            y0, y1 = arr[i + 1], arr[i + 3]
+            w = abs(x1 - x0)
+            h = abs(y1 - y0)
+            if vertical:
+                if h > 2_000_000 and w < 5000:
+                    centers.append((min(x0, x1) + w * 0.5) / 1000.0)
+            else:
+                if w > 2_000_000 and h < 5000:
+                    centers.append((min(y0, y1) + h * 0.5) / 1000.0)
+    centers.sort()
+    groups = []
+    for c in centers:
+        if groups and c - groups[-1][-1] <= 10.0:
+            groups[-1].append(c)
+        else:
+            groups.append([c])
+    return [sum(g) / len(g) for g in groups], len(centers)
+
+
+def _bay_edges(centers, lo: float, hi: float, name: str, notes: list[str]):
+    if len(centers) == 15 and all(centers[i] < centers[i + 1] for i in range(14)):
+        edges = [round(lo, 3)]
+        for i in range(14):
+            edges.append(round((centers[i] + centers[i + 1]) * 0.5, 3))
+        edges.append(round(hi, 3))
+        notes.append(f"{name}: 15 strap pairs, pitch {((centers[-1] - centers[0]) / 14.0):.2f} um")
+        return edges
+    notes.append(f"{name}: strap detection returned {len(centers)} clusters; using 15 equal bays")
+    return [round(lo + (hi - lo) * i / 15.0, 3) for i in range(16)]
+
+
+def plan_annotations(parsed: dict, top: str, info: dict, top_shapes) -> dict:
+    structures = parsed["structures"]
+    top_elements = structures[top]["elements"]
+    srefs = []
+    texts = []
+    for el in top_elements:
+        if el[0] == "sref":
+            srefs.append((el[1], el[2][0], el[2][1]))
+        elif el[0] == "text":
+            texts.append((el[1], el[4], el[3][0], el[3][1]))
+
+    dx0, dy0, dx1, dy1 = info["die_bounds_dbu"]
+    x_lo, x_hi = dx0 / 1000.0, dx1 / 1000.0
+    y_lo, y_hi = dy0 / 1000.0, dy1 / 1000.0
+    notes: list[str] = []
+    vx, n_vlines = _strap_clusters(top_shapes, 71, True)
+    hy, n_hlines = _strap_clusters(top_shapes, 72, False)
+    ex = _bay_edges(vx, x_lo, x_hi, "met4 vertical straps", notes)
+    ey = _bay_edges(hy, y_lo, y_hi, "met5 horizontal straps", notes)
+
+    # Bay-aligned density zones (bay column/row ranges, end-exclusive).
+    spec = [
+        ("logic_left", "logic", 1, 4, 1, 14),
+        ("logic_top", "logic", 4, 11, 11, 14),
+        ("logic_right", "logic", 12, 14, 1, 14),
+        ("logic_bottom", "logic", 4, 11, 1, 3),
+        ("fill_center", "fill", 6, 11, 5, 8),
+    ]
+    zone_rect = {}
+    zone_counts = {}
+    for name, kind, c0, c1, r0, r1 in spec:
+        zone_rect[name] = (ex[c0], ex[c1], ey[r0], ey[r1])
+        zone_counts[name] = Counter()
+
+    class_counts = Counter()
+    for target, x, y in srefs:
+        cls = classify_cell(target)
+        class_counts[cls] += 1
+        xu = x / 1000.0
+        yu = y / 1000.0
+        for name, (x0, x1, y0, y1) in zone_rect.items():
+            if x0 <= xu < x1 and y0 <= yu < y1:
+                zone_counts[name][cls] += 1
+
+    pins = []
+    pin_counts = Counter()
+    pin_groups: dict[str, Counter] = {}
+    pin_layers: dict[str, int] = {}
+    for layer, name, x, y in texts:
+        if name in ("VGND", "VPWR"):
+            continue
+        xu = x / 1000.0
+        yu = y / 1000.0
+        if yu > y_hi - 5.0:
+            side = "top"
+        elif yu < y_lo + 5.0:
+            side = "bottom"
+        elif xu < x_lo + 5.0:
+            side = "left"
+        elif xu > x_hi - 5.0:
+            side = "right"
+        else:
+            side = "inner"
+        pin_counts[side] += 1
+        if side != "inner":
+            pins.append((xu, yu, side))
+            base_name = name.split("[")[0]
+            grp = pin_groups.get(side)
+            if grp is None:
+                grp = pin_groups[side] = Counter()
+            grp[base_name] += 1
+            pin_layers[side] = layer
+
+    zones = []
+    for name, kind, c0, c1, r0, r1 in spec:
+        zc = zone_counts[name]
+        std = zc["logic"] + zc["flipflop"] + zc["antenna"]
+        zones.append({"name": name, "kind": kind, "rect": zone_rect[name],
+                      "counts": dict(zc), "std": std})
+
+    return {
+        "classes": dict(class_counts), "zones": zones, "pins": pins,
+        "pin_counts": dict(pin_counts),
+        "pin_groups": {s: dict(c) for s, c in pin_groups.items()},
+        "pin_layers": pin_layers, "bays": {"x": ex, "y": ey},
+        "strap_centers_x": vx, "strap_centers_y": hy,
+        "strap_lines": [n_vlines, n_hlines], "strap_pairs": [len(vx), len(hy)],
+        "notes": notes, "die_w_um": x_hi - x_lo, "die_h_um": y_hi - y_lo,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Rasterizer
+# ---------------------------------------------------------------------------
+
 def fill_rect(buf: bytearray, w: int, h: int, x0: int, y0: int, x1: int, y1: int,
               rgb: tuple[int, int, int]) -> None:
     if x0 < 0:
@@ -571,8 +749,25 @@ def fill_polygon(buf: bytearray, w: int, h: int, pts, rgb) -> None:
                 buf[off:off + (xb - xa) * 3] = row_rgb * (xb - xa)
 
 
+DITHER_W = 512
+DITHER_MASK = 511
+
+
+def _make_dither():
+    tab = bytearray(DITHER_W * DITHER_W)
+    h = 0x13579BDF
+    for i in range(len(tab)):
+        h = (h * 1664525 + 1013904223) & 0xFFFFFFFF
+        tab[i] = (h >> 24) & 0xFF
+    return bytes(tab)
+
+
+DITHER = _make_dither()
+
+
 def render_geometry(top_shapes, leaf_cache, placements, layer_keys, die_bounds,
                     size, margin, ss):
+    """Rasterize real GDS geometry with area-proportional pixel coverage."""
     w = size * ss
     h = size * ss
     m = margin * ss
@@ -586,36 +781,125 @@ def render_geometry(top_shapes, leaf_cache, placements, layer_keys, die_bounds,
     draw_h = dh * scale
     off_x = m + (avail_w - draw_w) / 2.0
     off_y = m + (avail_h - draw_h) / 2.0
-    py1 = off_y + dy1 * scale
-    kx = scale
-    ky = -scale
-
-    def draw_entry(entry, tx, ty, rgb):
-        arr, polys = entry
-        n = len(arr)
-        for i in range(0, n, 4):
-            x0 = arr[i] + tx
-            x1 = arr[i + 2] + tx
-            y0 = arr[i + 1] + ty
-            y1 = arr[i + 3] + ty
-            ix0 = int(round(off_x + (x0 - dx0) * kx))
-            ix1 = int(round(off_x + (x1 - dx0) * kx))
-            iy0 = int(round(py1 + y1 * ky))
-            iy1 = int(round(py1 + y0 * ky))
-            if ix1 <= ix0:
-                ix1 = ix0 + 1
-            if iy1 <= iy0:
-                iy1 = iy0 + 1
-            fill_rect(buf, w, h, ix0, iy0, ix1, iy1, rgb)
-        for pts in polys:
-            p2 = [(off_x + (x + tx - dx0) * kx, py1 + (y + ty) * ky)
-                  for x, y in pts]
-            fill_polygon(buf, w, h, p2, rgb)
+    dither = DITHER
 
     buf = bytearray(bytes(PACKAGE) * (w * h))
     die_box = (int(math.floor(off_x)), int(math.floor(off_y)),
                int(math.ceil(off_x + draw_w)), int(math.ceil(off_y + draw_h)))
     fill_rect(buf, w, h, die_box[0], die_box[1], die_box[2], die_box[3], SILICON)
+
+    def draw_entry(entry, tx, ty, rgb):
+        arr, polys = entry
+        n = len(arr)
+        for i in range(0, n, 4):
+            fx0 = off_x + (arr[i] + tx - dx0) * scale
+            fx1 = off_x + (arr[i + 2] + tx - dx0) * scale
+            fy1 = off_y + (dy1 - (arr[i + 3] + ty)) * scale
+            fy0 = off_y + (dy1 - (arr[i + 1] + ty)) * scale
+            if fx1 <= 0.0 or fy0 <= 0.0 or fx0 >= w or fy1 >= h:
+                continue
+            ix_lo = int(math.floor(fx0))
+            ix_hi = int(math.ceil(fx1))
+            iy_lo = int(math.floor(fy1))
+            iy_hi = int(math.ceil(fy0))
+            if ix_lo < 0:
+                ix_lo = 0
+            if iy_lo < 0:
+                iy_lo = 0
+            if ix_hi > w:
+                ix_hi = w
+            if iy_hi > h:
+                iy_hi = h
+            if ix_hi <= ix_lo or iy_hi <= iy_lo:
+                continue
+            fxfl = int(math.ceil(fx0))
+            if fxfl < ix_lo:
+                fxfl = ix_lo
+            elif fxfl > ix_hi:
+                fxfl = ix_hi
+            fxfh = int(math.floor(fx1))
+            if fxfh < ix_lo:
+                fxfh = ix_lo
+            elif fxfh > ix_hi:
+                fxfh = ix_hi
+            yfl = int(math.ceil(fy1))
+            if yfl < iy_lo:
+                yfl = iy_lo
+            elif yfl > iy_hi:
+                yfl = iy_hi
+            yfh = int(math.floor(fy0))
+            if yfh < iy_lo:
+                yfh = iy_lo
+            elif yfh > iy_hi:
+                yfh = iy_hi
+            if fxfh > fxfl and yfh > yfl:
+                fill_rect(buf, w, h, fxfl, yfl, fxfh, yfh, rgb)
+            r, g, b = rgb
+            edge_cols = []
+            if fxfh > fxfl:
+                for ix in range(ix_lo, fxfl):
+                    cx = (ix + 1) - fx0
+                    if cx > 0.0:
+                        cxi = int(cx * 256.0 + 0.5)
+                        if cxi > 0:
+                            edge_cols.append((ix, cxi))
+                for ix in range(fxfh, ix_hi):
+                    cx = fx1 - ix
+                    if cx > 0.0:
+                        cxi = int(cx * 256.0 + 0.5)
+                        if cxi > 0:
+                            edge_cols.append((ix, cxi))
+            else:
+                for ix in range(ix_lo, ix_hi):
+                    cx = min(ix + 1, fx1) - max(ix, fx0)
+                    if cx > 0.0:
+                        cxi = int(cx * 256.0 + 0.5)
+                        if cxi > 0:
+                            edge_cols.append((ix, cxi))
+            for iy in range(iy_lo, iy_hi):
+                cy = min(iy + 1, fy0) - max(iy, fy1)
+                if cy <= 0.0:
+                    continue
+                base = iy * w
+                dbase = (iy & DITHER_MASK) << 9
+                if yfl <= iy < yfh:
+                    for ix, cxi in edge_cols:
+                        if dither[dbase | (ix & DITHER_MASK)] < cxi:
+                            o = (base + ix) * 3
+                            buf[o] = r
+                            buf[o + 1] = g
+                            buf[o + 2] = b
+                elif cy >= 0.999 and fxfh > fxfl:
+                    thr = 255 if cy >= 0.9999 else int(cy * 256.0 + 0.5)
+                    for ix in range(fxfl, fxfh):
+                        if dither[dbase | (ix & DITHER_MASK)] < thr:
+                            o = (base + ix) * 3
+                            buf[o] = r
+                            buf[o + 1] = g
+                            buf[o + 2] = b
+                    for ix, cxi in edge_cols:
+                        t = cxi * cy
+                        if t > 255.0:
+                            t = 255.0
+                        if dither[dbase | (ix & DITHER_MASK)] < int(t + 0.5):
+                            o = (base + ix) * 3
+                            buf[o] = r
+                            buf[o + 1] = g
+                            buf[o + 2] = b
+                else:
+                    for ix, cxi in edge_cols:
+                        t = cxi * cy
+                        if t > 255.0:
+                            t = 255.0
+                        if dither[dbase | (ix & DITHER_MASK)] < int(t + 0.5):
+                            o = (base + ix) * 3
+                            buf[o] = r
+                            buf[o + 1] = g
+                            buf[o + 2] = b
+        for pts in polys:
+            p2 = [(off_x + (x + tx - dx0) * scale, off_y + (dy1 - (y + ty)) * scale)
+                  for x, y in pts]
+            fill_polygon(buf, w, h, p2, rgb)
 
     ordered = sorted(layer_keys, key=lambda lk: PALETTE[lk][1])
     for layer_key in ordered:
@@ -631,13 +915,418 @@ def render_geometry(top_shapes, leaf_cache, placements, layer_keys, die_bounds,
     return buf, die_box
 
 
+# ---------------------------------------------------------------------------
+# Annotation drawing: 5x7 bitmap font, alpha blending, overlay composition
+# ---------------------------------------------------------------------------
+
+def _glyph(*rows: str) -> tuple[str, ...]:
+    return rows
+
+
+FONT_GLYPHS: dict[str, tuple[str, ...]] = {
+    "A": _glyph("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
+    "B": _glyph("11110", "10001", "10001", "11110", "10001", "10001", "11110"),
+    "C": _glyph("01110", "10001", "10000", "10000", "10000", "10001", "01110"),
+    "D": _glyph("11110", "10001", "10001", "10001", "10001", "10001", "11110"),
+    "E": _glyph("11111", "10000", "10000", "11110", "10000", "10000", "11111"),
+    "F": _glyph("11111", "10000", "10000", "11110", "10000", "10000", "10000"),
+    "G": _glyph("01110", "10001", "10000", "10111", "10001", "10001", "01111"),
+    "H": _glyph("10001", "10001", "10001", "11111", "10001", "10001", "10001"),
+    "I": _glyph("11111", "00100", "00100", "00100", "00100", "00100", "11111"),
+    "J": _glyph("00111", "00010", "00010", "00010", "00010", "10010", "01100"),
+    "K": _glyph("10001", "10010", "10100", "11000", "10100", "10010", "10001"),
+    "L": _glyph("10000", "10000", "10000", "10000", "10000", "10000", "11111"),
+    "M": _glyph("10001", "11011", "10101", "10101", "10001", "10001", "10001"),
+    "N": _glyph("10001", "11001", "10101", "10011", "10001", "10001", "10001"),
+    "O": _glyph("01110", "10001", "10001", "10001", "10001", "10001", "01110"),
+    "P": _glyph("11110", "10001", "10001", "11110", "10000", "10000", "10000"),
+    "Q": _glyph("01110", "10001", "10001", "10001", "10101", "10010", "01101"),
+    "R": _glyph("11110", "10001", "10001", "11110", "10100", "10010", "10001"),
+    "S": _glyph("01111", "10000", "10000", "01110", "00001", "00001", "11110"),
+    "T": _glyph("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
+    "U": _glyph("10001", "10001", "10001", "10001", "10001", "10001", "01110"),
+    "V": _glyph("10001", "10001", "10001", "10001", "10001", "01010", "00100"),
+    "W": _glyph("10001", "10001", "10001", "10101", "10101", "11011", "10001"),
+    "X": _glyph("10001", "10001", "01010", "00100", "01010", "10001", "10001"),
+    "Y": _glyph("10001", "10001", "01010", "00100", "00100", "00100", "00100"),
+    "Z": _glyph("11111", "00001", "00010", "00100", "01000", "10000", "11111"),
+    "0": _glyph("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
+    "1": _glyph("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
+    "2": _glyph("01110", "10001", "00001", "00010", "00100", "01000", "11111"),
+    "3": _glyph("11110", "00001", "00001", "01110", "00001", "00001", "11110"),
+    "4": _glyph("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
+    "5": _glyph("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
+    "6": _glyph("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
+    "7": _glyph("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
+    "8": _glyph("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
+    "9": _glyph("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
+    " ": _glyph("00000", "00000", "00000", "00000", "00000", "00000", "00000"),
+    "-": _glyph("00000", "00000", "00000", "11111", "00000", "00000", "00000"),
+    ".": _glyph("00000", "00000", "00000", "00000", "00000", "01100", "01100"),
+    ",": _glyph("00000", "00000", "00000", "00000", "00110", "00100", "01000"),
+    ":": _glyph("00000", "00110", "00110", "00000", "00110", "00110", "00000"),
+    ";": _glyph("00000", "00110", "00110", "00000", "00110", "00100", "01000"),
+    "/": _glyph("00001", "00010", "00010", "00100", "01000", "01000", "10000"),
+    "(": _glyph("00010", "00100", "01000", "01000", "01000", "00100", "00010"),
+    ")": _glyph("01000", "00100", "00010", "00010", "00010", "00100", "01000"),
+    "[": _glyph("01110", "01000", "01000", "01000", "01000", "01000", "01110"),
+    "]": _glyph("01110", "00010", "00010", "00010", "00010", "00010", "01110"),
+    "_": _glyph("00000", "00000", "00000", "00000", "00000", "00000", "11111"),
+    "+": _glyph("00000", "00100", "00100", "11111", "00100", "00100", "00000"),
+    "=": _glyph("00000", "00000", "11111", "00000", "11111", "00000", "00000"),
+    "|": _glyph("00100", "00100", "00100", "00100", "00100", "00100", "00100"),
+    "%": _glyph("11000", "11001", "00010", "00100", "01000", "10011", "00011"),
+    "#": _glyph("01010", "01010", "11111", "01010", "11111", "01010", "01010"),
+    "!": _glyph("00100", "00100", "00100", "00100", "00100", "00000", "00100"),
+    "?": _glyph("01110", "10001", "00001", "00010", "00100", "00000", "00100"),
+    ">": _glyph("10000", "01000", "00100", "00010", "00100", "01000", "10000"),
+    "<": _glyph("00001", "00010", "00100", "01000", "00100", "00010", "00001"),
+    "&": _glyph("01100", "10010", "10100", "01000", "10101", "10010", "01101"),
+    "'": _glyph("00100", "00100", "01000", "00000", "00000", "00000", "00000"),
+    "*": _glyph("00000", "00100", "10101", "01110", "10101", "00100", "00000"),
+    "@": _glyph("01110", "10001", "10111", "10101", "10111", "10000", "01110"),
+}
+
+
+def text_width(text: str, s: int, spacing: int = 1) -> int:
+    if not text:
+        return 0
+    return (len(text) * 5 + (len(text) - 1) * spacing) * s
+
+
+def alpha_rect(buf: bytearray, w: int, h: int, x0: int, y0: int, x1: int, y1: int,
+               rgb: tuple[int, int, int], alpha: int) -> None:
+    """Alpha-blend a solid rectangle over the RGB buffer."""
+    if x0 < 0:
+        x0 = 0
+    if y0 < 0:
+        y0 = 0
+    if x1 > w:
+        x1 = w
+    if y1 > h:
+        y1 = h
+    if x1 <= x0 or y1 <= y0 or alpha <= 0:
+        return
+    if alpha >= 255:
+        fill_rect(buf, w, h, x0, y0, x1, y1, rgb)
+        return
+    ia = 255 - alpha
+    tables = [bytes((v * ia + c * alpha + 127) // 255 for v in range(256)) for c in rgb]
+    for y in range(y0, y1):
+        base = y * w * 3
+        for k in range(3):
+            start = base + x0 * 3 + k
+            end = base + x1 * 3
+            buf[start:end:3] = buf[start:end:3].translate(tables[k])
+
+
+def edge_rect(buf: bytearray, w: int, h: int, x0: int, y0: int, x1: int, y1: int,
+              rgb: tuple[int, int, int], alpha: int, thick: int) -> None:
+    alpha_rect(buf, w, h, x0, y0, x1, y0 + thick, rgb, alpha)
+    alpha_rect(buf, w, h, x0, y1 - thick, x1, y1, rgb, alpha)
+    alpha_rect(buf, w, h, x0, y0 + thick, x0 + thick, y1 - thick, rgb, alpha)
+    alpha_rect(buf, w, h, x1 - thick, y0 + thick, x1, y1 - thick, rgb, alpha)
+
+
+def draw_text(buf: bytearray, w: int, h: int, x: int, y: int, text: str, s: int,
+              color: tuple[int, int, int], spacing: int = 1, align: str = "left",
+              rotate: int = 0, shadow: bool = False, bold: int = 0) -> None:
+    """Draw uppercase 5x7 bitmap text; rotate=90 reads top-to-bottom."""
+    text = text.upper()
+    tw = text_width(text, s, spacing)
+    if align == "center":
+        if rotate == 0:
+            x -= tw // 2
+        else:
+            y -= tw // 2
+
+    def stamp(col, ox=0, oy=0, extra=0):
+        for idx, ch in enumerate(text):
+            glyph = FONT_GLYPHS.get(ch, FONT_GLYPHS["?"])
+            if rotate == 0:
+                gx = x + ox + idx * (5 + spacing) * s
+                gy = y + oy
+                for r_i, row in enumerate(glyph):
+                    y0 = gy + r_i * s
+                    for c_i, bit in enumerate(row):
+                        if bit == "1":
+                            x0 = gx + c_i * s
+                            fill_rect(buf, w, h, x0, y0, x0 + s + extra, y0 + s, col)
+            else:
+                gx = x + ox
+                gy = y + oy + idx * (5 + spacing) * s
+                for r_i, row in enumerate(glyph):
+                    x0 = gx + (6 - r_i) * s
+                    for c_i, bit in enumerate(row):
+                        if bit == "1":
+                            y0 = gy + c_i * s
+                            fill_rect(buf, w, h, x0, y0, x0 + s + extra, y0 + s, col)
+
+    if shadow:
+        dark = (5, 8, 14)
+        stamp(dark, 2, 2)
+        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1),
+                       (1, 1), (-1, -1), (1, -1), (-1, 1)):
+            stamp(dark, ox, oy)
+    stamp(color, 0, 0, extra=bold)
+
+
+def draw_label_block(buf: bytearray, w: int, h: int, cx: int, cy: int, lines,
+                     shadow: bool = True, gap: int = 6) -> None:
+    total = 0
+    for text, s, _col in lines:
+        total += (7 * s) if s else 8
+    total += gap * (len(lines) - 1)
+    y = cy - total // 2
+    for text, s, col in lines:
+        if not text:
+            y += 8 + gap
+            continue
+        draw_text(buf, w, h, cx, y, text, s, col, align="center", shadow=shadow)
+        y += 7 * s + gap
+
+
+def compose_annotated(base: bytearray, size: int, margin: int, info: dict,
+                      plan: dict, version: str):
+    """Paste the rendered die on a canvas and draw GDS-derived annotations."""
+    dx0, dy0, dx1, dy1 = info["die_bounds_dbu"]
+    scale = min((size - 2 * margin) / (dx1 - dx0),
+                (size - 2 * margin) / (dy1 - dy0))
+    draw_w = (dx1 - dx0) * scale
+    draw_h = (dy1 - dy0) * scale
+    off_x = margin + ((size - 2 * margin) - draw_w) / 2.0
+    off_y = margin + ((size - 2 * margin) - draw_h) / 2.0
+
+    def PX(um: float) -> int:
+        return int(round(off_x + (um * 1000.0 - dx0) * scale))
+
+    def PY(um: float) -> int:
+        return int(round(off_y + (dy1 - um * 1000.0) * scale))
+
+    W = size
+    H = size + TITLE_BAND
+    buf = bytearray(bytes((4, 6, 10)) * (W * H))
+    buf[0:size * W * 3] = base[0:size * W * 3]
+
+    x_hi = dx1 / 1000.0
+    y_hi = dy1 / 1000.0
+    x_lo = dx0 / 1000.0
+    y_lo = dy0 / 1000.0
+    die_left, die_right = PX(x_lo), PX(x_hi)
+    die_top, die_bottom = PY(y_hi), PY(y_lo)
+
+    zone_style = {
+        "logic": {"fill": (80, 220, 130), "alpha": 48, "edge": (150, 250, 186),
+                  "sub": (212, 246, 228)},
+        "fill": {"fill": (66, 148, 255), "alpha": 46, "edge": (134, 206, 255),
+                 "sub": (212, 228, 255)},
+    }
+    white = (246, 248, 250)
+
+    # Translucent measured-density zones with bright outlines.
+    for z in plan["zones"]:
+        x0, x1, y0, y1 = z["rect"]
+        px0, px1 = PX(x0), PX(x1)
+        py0, py1 = PY(y1), PY(y0)
+        st = zone_style[z["kind"]]
+        alpha_rect(buf, W, H, px0, py0, px1, py1, st["fill"], st["alpha"])
+        edge_rect(buf, W, H, px0 - 2, py0 - 2, px1 + 2, py1 + 2, (3, 6, 12), 150, 2)
+        edge_rect(buf, W, H, px0, py0, px1, py1, st["edge"], 242, 2)
+        cx = (px0 + px1) // 2
+        cy = (py0 + py1) // 2
+        zc = z["counts"]
+        if z["kind"] == "logic":
+            ft = zc.get("fill", 0) + zc.get("tap", 0)
+            lines = [
+                ("STD-CELL", 3, white),
+                ("DENSE ZONE", 3, white),
+                ("", 0, None),
+                (f"{z['std']:,} STD CELLS", 2, st["sub"]),
+                (f"{ft:,} FILL + TAP", 2, st["sub"]),
+            ]
+        else:
+            fill_n = zc.get("fill", 0)
+            tap_n = zc.get("tap", 0)
+            lines = [
+                ("DECAP + FILL", 3, white),
+                ("FIELD", 3, white),
+                ("", 0, None),
+                (f"{z['std']:,} STD CELLS", 2, st["sub"]),
+                (f"{fill_n:,} FILL + {tap_n:,} TAP", 2, st["sub"]),
+            ]
+        draw_label_block(buf, W, H, cx, cy, lines)
+
+    # Real signal-pin ticks on the die edge (TEXT records on the top cell).
+    tick = (255, 208, 112)
+    for xu, yu, side in plan["pins"]:
+        px = PX(xu)
+        py = PY(yu)
+        if side == "top":
+            alpha_rect(buf, W, H, px - 2, die_top + 2, px + 2, die_top + 6, tick, 240)
+        elif side == "bottom":
+            alpha_rect(buf, W, H, px - 2, die_bottom - 6, px + 2, die_bottom - 2, tick, 240)
+        elif side == "left":
+            alpha_rect(buf, W, H, die_left + 2, py - 2, die_left + 6, py + 2, tick, 240)
+        else:
+            alpha_rect(buf, W, H, die_right - 6, py - 2, die_right - 2, py + 2, tick, 240)
+
+    pin_ink = (255, 220, 136)
+    plate = (6, 10, 18)
+    pc = plan["pin_counts"]
+    n_top = pc.get("top", 0)
+    n_bottom = pc.get("bottom", 0)
+    n_left = pc.get("left", 0)
+    n_right = pc.get("right", 0)
+
+    def caption_plate(cx, cy, text, tx=None, ty=None, vertical=False, alpha=175):
+        tw = text_width(text.upper(), 2)
+        if vertical:
+            x0 = (tx if tx is not None else cx) - 7
+            y0 = cy - tw // 2 - 10
+            alpha_rect(buf, W, H, x0, y0, x0 + 30, cy + tw // 2 + 10, plate, alpha)
+            draw_text(buf, W, H, x0 + 8, cy, text, 2, pin_ink, align="center",
+                      rotate=90)
+        else:
+            x0 = cx - tw // 2 - 12
+            y0 = cy
+            alpha_rect(buf, W, H, x0, y0, x0 + tw + 24, y0 + 24, plate, alpha)
+            draw_text(buf, W, H, cx, y0 + 5, text, 2, pin_ink, align="center")
+
+    layer_names = {69: "MET2", 70: "MET3"}
+
+    def pin_caption(side: str, n: int) -> str:
+        groups = plan["pin_groups"].get(side, {})
+        names = sorted(groups)
+        if side == "top":
+            parts = []
+            if any(nm.startswith("imem_") for nm in names):
+                parts.append("IMEM BUS")
+            if any(nm.startswith("dmem_") for nm in names):
+                parts.append("DMEM BUS")
+            parts.extend(nm.upper() for nm in names
+                         if not nm.startswith(("imem_", "dmem_")))
+            text = ", ".join(parts)
+        else:
+            text = ", ".join(nm.upper() for nm in names)
+        layer = layer_names.get(plan["pin_layers"].get(side, -1), "PIN")
+        return f"{side.upper()} EDGE: {n} SIGNAL PINS ({layer}) - {text}"
+
+    caption_plate(W // 2, die_top + 10, pin_caption("top", n_top))
+    caption_plate(W // 2, die_bottom - 34, pin_caption("bottom", n_bottom))
+    caption_plate(die_left + 12, (die_top + die_bottom) // 2,
+                  pin_caption("left", n_left),
+                  tx=die_left + 12, vertical=True)
+    caption_plate(die_right - 26, (die_top + die_bottom) // 2,
+                  pin_caption("right", n_right),
+                  tx=die_right - 26, vertical=True)
+
+    # Power-grid callout in the open band above the central fill field,
+    # anchored to the computed bay edges of the top, right and centre zones.
+    zn = {z["name"]: z for z in plan["zones"]}
+    if all(k in zn for k in ("logic_top", "logic_right", "fill_center")):
+        cx = (PX(zn["logic_top"]["rect"][0]) + PX(zn["logic_right"]["rect"][0])) // 2
+        cy = (PY(zn["logic_top"]["rect"][2]) + PY(zn["fill_center"]["rect"][3])) // 2
+    else:
+        cx, cy = W // 2, size // 2
+    vxs = plan["strap_centers_x"]
+    hys = plan["strap_centers_y"]
+    if len(vxs) == 15 and len(hys) == 15:
+        pitch = ((vxs[-1] - vxs[0]) / 14.0 + (hys[-1] - hys[0]) / 14.0) * 0.5
+    else:
+        pitch = 0.0
+    callout = [
+        ("MET4 / MET5 POWER GRID", 3, (255, 232, 150)),
+        (f"15 x 15 STRAP PAIRS - 1.6 UM WIDE - {pitch:.1f} UM PITCH", 2, (216, 224, 236)),
+        (f"{plan['strap_lines'][0]} MET4 + {plan['strap_lines'][1]} MET5 LONG STRAPS (VGND / VPWR)", 2, (158, 220, 255)),
+    ]
+    cw = max(text_width(t, s) for t, s, _ in callout) + 44
+    ch = (7 * 3 + 6 + 7 * 2 + 6 + 7 * 2) + 30
+    edge_rect(buf, W, H, cx - cw // 2 - 1, cy - ch // 2 - 1,
+              cx + cw // 2 + 1, cy + ch // 2 + 1, (232, 190, 96), 190, 1)
+    alpha_rect(buf, W, H, cx - cw // 2, cy - ch // 2,
+               cx + cw // 2, cy + ch // 2, (6, 10, 18), 185)
+    draw_label_block(buf, W, H, cx, cy, callout, shadow=False, gap=6)
+    alpha_rect(buf, W, H, cx - 45, cy - ch // 2 + 8, cx + 45, cy - ch // 2 + 11,
+               (244, 220, 128), 235)
+
+    # ---- Title band -------------------------------------------------------
+    by = size
+    alpha_rect(buf, W, H, 0, by, W, H, (4, 6, 10), 255)
+    alpha_rect(buf, W, H, 0, by, W, by + 2, (232, 190, 96), 255)
+    alpha_rect(buf, W, H, 0, by + 5, W, by + 6, (32, 48, 76), 255)
+    alpha_rect(buf, W, H, 1052, by + 22, 1053, H - 22, (28, 40, 62), 255)
+
+    cls = plan["classes"]
+    n_logic = cls.get("logic", 0)
+    n_ff = cls.get("flipflop", 0)
+    n_ant = cls.get("antenna", 0)
+    n_tap = cls.get("tap", 0)
+    n_fill = cls.get("fill", 0)
+    n_total = n_logic + n_ff + n_ant + n_tap + n_fill
+    n_std = n_logic + n_ff + n_ant + n_tap
+    n_pins = sum(pc.get(s, 0) for s in ("top", "bottom", "left", "right"))
+    n_pairs_x, n_pairs_y = plan["strap_pairs"]
+
+    draw_text(buf, W, H, 34, 1624, "KESTREL T2M CORE", 5, (247, 241, 216), bold=1)
+    draw_text(buf, W, H, 34, 1674,
+              "4-STRAND P-CORE - SKY130A - 4.887 MM2 - 12.5 MHZ SIGN-OFF AT 80 NS",
+              2, (142, 202, 242))
+    draw_text(buf, W, H, 34, 1700,
+              f"{n_total:,} INSTANCES: {n_std:,} STD/TAP/DIODE + {n_fill:,} DECAP/FILL",
+              2, (206, 212, 222))
+    draw_text(buf, W, H, 34, 1726,
+              f"{n_logic:,} LOGIC - {n_ff:,} FLIP-FLOPS - {n_ant:,} DIODES - {n_tap:,} TAP CELLS",
+              2, (206, 212, 222))
+    draw_text(buf, W, H, 34, 1752,
+              "RTL: 4 STRANDS - 128 x 64-BIT RF - ALU / SHIFT / MULX - SIMD + CRC32C - LDST",
+              2, (206, 212, 222))
+    draw_text(buf, W, H, 34, 1778,
+              "MEASURED PLACEMENT ZONES, NOT MACROS - OPTICAL-STYLE RENDER, NOT A MICROGRAPH",
+              2, (236, 196, 120))
+
+    lx = 1064
+    draw_text(buf, W, H, lx, 1626, "OVERLAYS: MEASURED FROM GDS", 2, (232, 190, 96))
+    legend = [
+        ((132, 236, 168), f"STD-CELL DENSE ZONES ({sum(z['std'] for z in plan['zones'] if z['kind'] == 'logic'):,} STD CELLS)"),
+        ((104, 180, 255), "DECAP + FILL FIELD ZONE"),
+        ((244, 220, 128), f"MET4 / MET5 POWER STRAPS - {n_pairs_x} x {n_pairs_y}"),
+        ((255, 208, 112), f"{n_pins} SIGNAL PINS ON DIE EDGE"),
+        ((255, 146, 72), f"ANTENNA DIODES - {n_ant:,} IN CORE"),
+    ]
+    ly = 1658
+    for rgb, label in legend:
+        alpha_rect(buf, W, H, lx, ly + 1, lx + 13, ly + 14, rgb, 245)
+        draw_text(buf, W, H, lx + 24, ly, label, 2, (216, 224, 234))
+        ly += 29
+
+    summary = {
+        "renderer": version,
+        "classes": dict(cls),
+        "zones": [{"name": z["name"], "kind": z["kind"],
+                   "rect_um": [round(v, 3) for v in z["rect"]],
+                   "counts": z["counts"], "std_cells": z["std"]}
+                  for z in plan["zones"]],
+        "pins": dict(pc),
+        "strap_pairs": plan["strap_pairs"],
+        "strap_long_lines": plan["strap_lines"],
+        "notes": plan["notes"],
+    }
+    return buf, W, H, summary
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--input", default="die/thingmabob.gds", help="input GDSII file")
     ap.add_argument("--output", default="die/thingmabob_dieshot.png", help="output PNG")
     ap.add_argument("--top", default=None, help="top cell name (auto-detect if omitted)")
-    ap.add_argument("--size", type=int, default=DEFAULT_SIZE, help="output PNG edge in pixels")
+    ap.add_argument("--size", type=int, default=DEFAULT_SIZE,
+                    help="die image edge in pixels (annotated layout requires 1600)")
+    ap.add_argument("--no-annotate", action="store_true",
+                    help="write only the plain rendered die (no overlay or title band)")
     args = ap.parse_args(argv)
+    if not args.no_annotate and args.size != DEFAULT_SIZE:
+        ap.error(f"the annotated layout requires --size {DEFAULT_SIZE}; "
+                 "use --no-annotate for other sizes")
 
     in_path = Path(args.input)
     out_path = Path(args.output)
@@ -649,6 +1338,7 @@ def main(argv=None) -> int:
         parsed = parse_gds(gds_bytes)
         top = find_top(parsed, args.top)
         top_shapes, leaf_cache, placements, info = prepare(parsed, top)
+        plan = plan_annotations(parsed, top, info, top_shapes)
         del parsed
         gc.collect()
         layer_keys = list(top_shapes.keys())
@@ -668,12 +1358,20 @@ def main(argv=None) -> int:
     final = finish_image(final, args.size, DEFAULT_MARGIN, SEED, die_box=die_box_final)
 
     counts = ",".join(f"{k}:{v}" for k, v in info["layer_shape_counts"].items())
+    summary = None
+    if args.no_annotate:
+        W, H = args.size, args.size
+    else:
+        final, W, H, summary = compose_annotated(
+            final, args.size, DEFAULT_MARGIN, info, plan, RENDERER_VERSION)
     meta = {
         "Software": f"Thingmabob {RENDERER_VERSION}",
-        "Title": "Thingmabob Kestrel T2M core die-shot-style GDSII render",
+        "Title": "Thingmabob Kestrel T2M core - annotated die diagram (GDSII render)",
         "Description": ("Rasterized directly from the flattened LibreLane/OpenROAD "
-                        "GDSII geometry; illustrative optical palette, not a "
-                        "photograph of fabricated silicon."),
+                        "GDSII geometry with translucent measured placement-density "
+                        "zones, edge-pin ticks, callouts and a title band, all computed "
+                        "from the same GDS stream. Illustrative optical palette; not a "
+                        "micrograph or fabricated-silicon image."),
         "Source": in_path.name,
         "Source-SHA256": hashlib.sha256(gds_bytes).hexdigest(),
         "Top-Cell": top,
@@ -683,15 +1381,32 @@ def main(argv=None) -> int:
                      f"layers={counts}"),
         "Pixels-SHA256": hashlib.sha256(final).hexdigest(),
     }
+    if summary is not None:
+        meta["Annotation"] = (
+            "Green and blue boxes are measured placement-density zones from top-cell "
+            "SREF targets (standard-cell logic/flip-flop/antenna count per computed "
+            "15x15 power bay); the rectangles are a fixed bay-index selection, not hard "
+            "macros or functional blocks. Pin ticks, layer tags and group captions come "
+            "from top-cell TEXT records. Strap numbers come from long top-level met4/met5 "
+            "rectangles; the callout is anchored to the computed zone edges and bay pitch.")
+        meta["Overlay-Data"] = json.dumps(summary, separators=(",", ":"), sort_keys=True)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    write_png(out_path, final, args.size, meta)
-    print(f"Wrote {out_path} ({args.size} x {args.size} px, {out_path.stat().st_size:,} bytes)")
+    write_png(out_path, final, W, H, meta)
+    print(f"Wrote {out_path} ({W} x {H} px, {out_path.stat().st_size:,} bytes)")
     print(f"Source {in_path}: top={top}, {info['structures']} structures, "
           f"{info['srefs']:,} SREFs, {info['arefs']:,} AREFs, "
           f"{info['boundaries']:,} boundaries, {info['paths']:,} paths, "
           f"{len(info['layer_shape_counts'])} rendered layers")
     print("Layer shapes: " + ", ".join(
         f"{k}:{v:,}" for k, v in info["layer_shape_counts"].items()))
+    if summary is not None:
+        print("Annotation classes: " + ", ".join(
+            f"{k}={v:,}" for k, v in sorted(summary["classes"].items())))
+        print("Annotation zones: " + "; ".join(
+            f"{z['name']} {z['std_cells']:,} std cells {z['counts']}"
+            for z in summary["zones"]))
+        print(f"Annotation pins: {summary['pins']}; strap pairs: {summary['strap_pairs']}; "
+              + "; ".join(summary["notes"]))
     return 0
 
 

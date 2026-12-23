@@ -229,9 +229,22 @@ DRV violations remain and are listed in [`die/README.md`](../die/README.md).
 
 A manifest with hashes, metrics and signoff results is in
 [`die/thingmabob.die.json`](../die/thingmabob.die.json), and
-[`die/thingmabob_dieshot.png`](../die/thingmabob_dieshot.png) is a
-die-shot-style PNG rendered directly from the flattened GDSII geometry by
-[`tools/render_asic_dieshot.py`](../tools/render_asic_dieshot.py). The flow
+[`die/thingmabob_dieshot.png`](../die/thingmabob_dieshot.png) is an annotated
+die diagram rendered directly from the flattened GDSII geometry by
+[`tools/render_asic_dieshot.py`](../tools/render_asic_dieshot.py): a dark
+optical-style base raster (area-coverage dithering, cool bloom, fine grain)
+with translucent boxes, bold labels, edge-pin ticks, a power-grid callout and
+a title band. Overlay data is derived from the same GDS stream, using a fixed
+bay-index selection on the computed 15 x 15 power-bay grid: green boxes mark
+the densest standard-cell zones (about 507-582 standard cells per bay versus
+~450 for the die-wide bay mean, roughly +13% to +29%), which are still about
+80% fill/tap cells, so each box prints both counts; the blue box is the
+fill/tap-dominated central zone; pin ticks, layer tags and group captions come
+from top-cell TEXT records; and the power-grid callout comes from the 30 met4
++ 30 met5 long strap rectangles, anchored to the computed zone edges and bay
+pitch. The boxes are measured placement-density zones, **not hard macros or
+functional blocks**.
+The flow
 configuration and notes are in [`flow/`](../flow/README.md);
 [`tests/asic_check.py`](../tests/asic_check.py) independently checks the GDSII,
 manifest, PNG and archived reports. See [`die/README.md`](../die/README.md) for
@@ -239,9 +252,9 @@ full signoff results, provenance and limits.
 
 The layout is a pre-tapeout core result, not foundry-qualified signoff and not
 silicon. The 2P + 2E SoC cluster with cache, fabric and MMIO remains a
-specification/emulator target rather than this die. The die-shot palette and
-lighting are stylized, not a micrograph. Render and check with `make dieshot`
-and `make die-check`.
+specification/emulator target rather than this die. The die-diagram palette,
+lighting and overlays are illustrative and stylized, not a micrograph. Render
+and check with `make dieshot` and `make die-check`.
 
 ## 7. Limits
 

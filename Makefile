@@ -26,9 +26,9 @@ help:
 	@echo "  make bench        run bench/vector_bench.s on the emulator"
 	@echo "  make rtl-test     simulate the RTL core with Icarus Verilog"
 	@echo "  make test         run all emulator tests (+ RTL test if iverilog is on PATH)"
-	@echo "  make die-check    validate the real GDSII die, manifest, die-shot PNG and reports"
+	@echo "  make die-check    validate the real GDSII die, manifest, annotated die-diagram PNG and reports"
 	@echo "  make die          alias for die-check (the GDS is built by LibreLane in flow/)"
-	@echo "  make dieshot      render the die-shot-style PNG directly from the GDSII file"
+	@echo "  make dieshot      render the annotated die diagram PNG directly from the GDSII file"
 	@echo "  make clean        remove build/"
 
 $(BUILD):

@@ -272,9 +272,13 @@ manifest = {
         "height": h,
         "pixels_sha256": px_sha,
         "renderer": "tools/render_asic_dieshot.py",
+        "software": meta.get("Software", ""),
+        "annotation": meta.get("Annotation", ""),
         "note": (
-            "Stylized optical render rasterized directly from the GDSII hierarchy; "
-            "not a micrograph or fabricated-silicon measurement"
+            "Annotated die diagram: stylized optical-style render rasterized directly "
+            "from the GDSII hierarchy, with translucent measured placement-density zones, "
+            "edge-pin ticks and a title band computed from the same GDS stream; the zones "
+            "are not hard macros, and this is not a micrograph or fabricated-silicon measurement"
         ),
     },
     "reports": report_entries,
@@ -370,7 +374,7 @@ manifest = {
         "Timing uses three open PDK STA corners (TT 25C 1.8V, SS 100C 1.6V, FF -40C 1.95V), 5% derate, 0.25 ns clock uncertainty, reset false path and ideal reset network; no IR-drop, EM, thermal, density, DFM, package, ESD or reliability signoff was performed.",
         "Post-route STA input/output delays are 16 ns (20% of the 80 ns signoff period).",
         "Magic.WriteLEF was disabled and Odb.CheckDesignAntennaProperties skipped; IR-drop reporting is disabled.",
-        "The die-shot PNG is a stylized deterministic optical rasterization of the real GDSII geometry, not a micrograph.",
+        "The annotated die PNG is a stylized deterministic optical-style rasterization of the real GDSII geometry with overlays computed from the same GDS (measured placement-density zones, edge-pin labels, power-strap callout); the boxes are measured density zones, not hard macros, and it is not a micrograph.",
         "LVS compares the synthesized netlist with Magic SPICE extracted from the routed DEF/LEF (MAGIC_EXT_USE_GDS=false), not from a direct GDS extraction. GDS integrity is independently checked by Magic DRC, KLayout DRC and KLayout-vs-Magic XOR (0 differences).",
         "Physical implementation was routed at a 50 ns target; the committed config and archived pre-PnR/post-route timing reports use the 80 ns signoff clock. A fresh LibreLane run from flow/config.json starts at 80 ns and may produce a slightly different layout.",
         "GitHub Actions CI runs the LibreLane signoff tail from the archived routed checkpoint (flow/checkpoint/routed.odb) to keep CI deterministic and within the job timeout; the full RTL-to-GDS flow includes synthesis, floorplan, placement, CTS, global/detailed routing and antenna repair run separately.",

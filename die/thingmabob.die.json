@@ -125,13 +125,15 @@
   },
   "dieshot": {
     "file": "thingmabob_dieshot.png",
-    "sha256": "a25493ac5bd50506e911479761881b62a63b21add25d4e3d0ab337d920598c98",
-    "bytes": 4832640,
+    "sha256": "c6da3f38185d8dc9b45c09ca19657e192f04b8494127661b4039e7abdff8dc96",
+    "bytes": 5146712,
     "width": 1600,
-    "height": 1600,
-    "pixels_sha256": "c0e524fc9514f214ce4699e205d7e49fd1de8089b883bfe1a69e6e8f75ac1bf0",
+    "height": 1806,
+    "pixels_sha256": "258a361142e5349d83c73bb94fa112e52d572014c4b72704024af3e66c5905e3",
     "renderer": "tools/render_asic_dieshot.py",
-    "note": "Stylized optical render rasterized directly from the GDSII hierarchy; not a micrograph or fabricated-silicon measurement"
+    "software": "Thingmabob thmb-asic-dieshot-5",
+    "annotation": "Green and blue boxes are measured placement-density zones from top-cell SREF targets (standard-cell logic/flip-flop/antenna count per computed 15x15 power bay); the rectangles are a fixed bay-index selection, not hard macros or functional blocks. Pin ticks, layer tags and group captions come from top-cell TEXT records. Strap numbers come from long top-level met4/met5 rectangles; the callout is anchored to the computed zone edges and bay pitch.",
+    "note": "Annotated die diagram: stylized optical-style render rasterized directly from the GDSII hierarchy, with translucent measured placement-density zones, edge-pin ticks and a title band computed from the same GDS stream; the zones are not hard macros, and this is not a micrograph or fabricated-silicon measurement"
   },
   "reports": [
     {
@@ -316,7 +318,7 @@
     "Timing uses three open PDK STA corners (TT 25C 1.8V, SS 100C 1.6V, FF -40C 1.95V), 5% derate, 0.25 ns clock uncertainty, reset false path and ideal reset network; no IR-drop, EM, thermal, density, DFM, package, ESD or reliability signoff was performed.",
     "Post-route STA input/output delays are 16 ns (20% of the 80 ns signoff period).",
     "Magic.WriteLEF was disabled and Odb.CheckDesignAntennaProperties skipped; IR-drop reporting is disabled.",
-    "The die-shot PNG is a stylized deterministic optical rasterization of the real GDSII geometry, not a micrograph.",
+    "The annotated die PNG is a stylized deterministic optical-style rasterization of the real GDSII geometry with overlays computed from the same GDS (measured placement-density zones, edge-pin labels, power-strap callout); the boxes are measured density zones, not hard macros, and it is not a micrograph.",
     "LVS compares the synthesized netlist with Magic SPICE extracted from the routed DEF/LEF (MAGIC_EXT_USE_GDS=false), not from a direct GDS extraction. GDS integrity is independently checked by Magic DRC, KLayout DRC and KLayout-vs-Magic XOR (0 differences).",
     "Physical implementation was routed at a 50 ns target; the committed config and archived pre-PnR/post-route timing reports use the 80 ns signoff clock. A fresh LibreLane run from flow/config.json starts at 80 ns and may produce a slightly different layout.",
     "GitHub Actions CI runs the LibreLane signoff tail from the archived routed checkpoint (flow/checkpoint/routed.odb) to keep CI deterministic and within the job timeout; the full RTL-to-GDS flow includes synthesis, floorplan, placement, CTS, global/detailed routing and antenna repair run separately."
